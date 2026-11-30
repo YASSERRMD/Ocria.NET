@@ -46,4 +46,16 @@ public sealed class PlatformCompatibilityTests
         Assert.Equal(Architecture.X64, RuntimeInformation.ProcessArchitecture);
         Assert.StartsWith("win", RuntimeInformation.RuntimeIdentifier, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void LinuxX64_NativeRuntimeContractCheck()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        Assert.Equal(Architecture.X64, RuntimeInformation.ProcessArchitecture);
+        Assert.StartsWith("linux", RuntimeInformation.RuntimeIdentifier, StringComparison.OrdinalIgnoreCase);
+    }
 }
