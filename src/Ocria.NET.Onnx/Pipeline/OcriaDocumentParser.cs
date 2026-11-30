@@ -20,6 +20,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
     private readonly OcriaSessionManager _sessionManager;
     private readonly bool _ownsSessionManager;
     private readonly IOcriaDocumentIngestor _ingestor;
+    private readonly OcriaConcurrencyGate _concurrencyGate;
     private volatile bool _disposed;
 
     /// <summary>
@@ -55,12 +56,18 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         _sessionManager = sessionManager;
         _ingestor = ingestor;
         _ownsSessionManager = ownsSessionManager;
+        _concurrencyGate = new OcriaConcurrencyGate(sessionManager.Options.ResourceLimits.MaxConcurrentDocuments);
     }
 
     /// <summary>
     /// Gets the runtime options associated with this parser.
     /// </summary>
     public OcriaRuntimeOptions RuntimeOptions => _sessionManager.Options;
+
+    /// <summary>
+    /// Gets the number of document parse operations currently executing inside the bounded concurrency gate.
+    /// </summary>
+    public int ActiveDocumentCount => _concurrencyGate.ActiveCount;
 
     /// <summary>
     /// Eagerly verifies local model artifacts and warms up reusable ONNX inference sessions.
@@ -83,6 +90,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         options.Validate();
 
+        using var concurrencyLease = await _concurrencyGate.AcquireAsync(cancellationToken).ConfigureAwait(false);
         var ingested = await _ingestor.IngestDocumentAsync(input, options, cancellationToken).ConfigureAwait(false);
 
         var diagnostics = new List<ParseDiagnostic>();
@@ -359,6 +367,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         }
 
         _disposed = true;
+        _concurrencyGate.Dispose();
         if (_ownsSessionManager)
         {
             _sessionManager.Dispose();
