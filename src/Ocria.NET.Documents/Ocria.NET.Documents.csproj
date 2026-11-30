@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Ocria.NET.Documents</RootNamespace>
+    <AssemblyName>Ocria.NET.Documents</AssemblyName>
+    <Description>PDF and image ingestion adapters for Ocria.NET.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ocria.NET\Ocria.NET.csproj" />
+  </ItemGroup>
+</Project>
