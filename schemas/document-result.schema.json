@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YASSERRMD/Ocria.NET/schemas/document-result.schema.json",
+  "title": "Ocria.NET DocumentParseResult (Draft)",
+  "description": "Provisional Phase 01 draft JSON schema for Ocria.NET DocumentParseResult. Subject to revision until frozen in Phase 09.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "documentId",
+    "contentSha256",
+    "schemaVersion",
+    "pageCount",
+    "pages",
+    "rawText",
+    "normalizedText",
+    "diagnostics"
+  ],
+  "properties": {
+    "documentId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contentSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pageCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pageResult"
+      }
+    },
+    "rawText": {
+      "type": "string"
+    },
+    "normalizedText": {
+      "type": "string"
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/parseDiagnostic"
+      }
+    },
+    "provenance": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/modelProvenance" }
+      ]
+    }
+  },
+  "$defs": {
+    "boundingBox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      }
+    },
+    "coordinateSpace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "origin", "rotationDegrees"],
+      "properties": {
+        "unit": { "type": "string", "enum": ["Pixels", "Points", "Normalized"] },
+        "origin": { "type": "string", "enum": ["TopLeft", "BottomLeft"] },
+        "rotationDegrees": { "type": "integer", "enum": [0, 90, 180, 270] }
+      }
+    },
+    "pageDimensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "unit"],
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "unit": { "type": "string", "enum": ["Pixels", "Points", "Normalized"] }
+      }
+    },
+    "textItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pageIndex", "rawText", "normalizedText", "bounds", "readingOrderIndex"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "pageIndex": { "type": "integer", "minimum": 0 },
+        "rawText": { "type": "string" },
+        "normalizedText": { "type": "string" },
+        "bounds": { "$ref": "#/$defs/boundingBox" },
+        "readingOrderIndex": { "type": "integer", "minimum": 0 },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "script": { "type": ["string", "null"] },
+        "lineId": { "type": ["string", "null"] }
+      }
+    },
+    "layoutBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pageIndex", "kind", "bounds", "readingOrderIndex", "textItemIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "pageIndex": { "type": "integer", "minimum": 0 },
+        "kind": {
+          "type": "string",
+          "enum": ["Unknown", "Paragraph", "Heading", "List", "Table", "Figure", "Header", "Footer", "Caption"]
+        },
+        "bounds": { "$ref": "#/$defs/boundingBox" },
+        "readingOrderIndex": { "type": "integer", "minimum": 0 },
+        "textItemIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "tableCell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "rowIndex", "columnIndex", "rawText", "normalizedText", "textItemIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "rowIndex": { "type": "integer", "minimum": 0 },
+        "columnIndex": { "type": "integer", "minimum": 0 },
+        "rowSpan": { "type": ["integer", "null"], "minimum": 1 },
+        "columnSpan": { "type": ["integer", "null"], "minimum": 1 },
+        "isHeader": { "type": ["boolean", "null"] },
+        "bounds": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/boundingBox" }
+          ]
+        },
+        "rawText": { "type": "string" },
+        "normalizedText": { "type": "string" },
+        "textItemIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "tableResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pageIndex", "rowCount", "columnCount", "supportsCellSpans", "cells"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "pageIndex": { "type": "integer", "minimum": 0 },
+        "bounds": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/boundingBox" }
+          ]
+        },
+        "rowCount": { "type": "integer", "minimum": 0 },
+        "columnCount": { "type": "integer", "minimum": 0 },
+        "supportsCellSpans": { "type": "boolean" },
+        "cells": { "type": "array", "items": { "$ref": "#/$defs/tableCell" } }
+      }
+    },
+    "pageResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pageIndex",
+        "pageNumber",
+        "dimensions",
+        "coordinateSpace",
+        "contentSource",
+        "rawText",
+        "normalizedText",
+        "textItems"
+      ],
+      "properties": {
+        "pageIndex": { "type": "integer", "minimum": 0 },
+        "pageNumber": { "type": "integer", "minimum": 1 },
+        "dimensions": { "$ref": "#/$defs/pageDimensions" },
+        "coordinateSpace": { "$ref": "#/$defs/coordinateSpace" },
+        "contentSource": { "type": "string", "enum": ["Unknown", "Ocr", "NativeText", "Hybrid"] },
+        "rawText": { "type": "string" },
+        "normalizedText": { "type": "string" },
+        "textItems": { "type": "array", "items": { "$ref": "#/$defs/textItem" } },
+        "blocks": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "items": { "$ref": "#/$defs/layoutBlock" } }
+          ]
+        },
+        "tables": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "items": { "$ref": "#/$defs/tableResult" } }
+          ]
+        }
+      }
+    },
+    "parseDiagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "severity": { "type": "string", "enum": ["Information", "Warning", "Error"] },
+        "message": { "type": "string" },
+        "pageIndex": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "modelProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modelName", "runtimeName"],
+      "properties": {
+        "modelName": { "type": "string", "minLength": 1 },
+        "modelRevision": { "type": ["string", "null"] },
+        "manifestVersion": { "type": ["string", "null"] },
+        "runtimeName": { "type": "string", "minLength": 1 },
+        "runtimeVersion": { "type": ["string", "null"] },
+        "artifactSha256Digests": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

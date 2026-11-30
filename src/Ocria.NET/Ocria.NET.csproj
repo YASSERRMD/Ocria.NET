@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ocria.NET</RootNamespace>
+    <AssemblyName>Ocria.NET</AssemblyName>
+    <Description>Standalone OCRia-nano-1 .NET SDK contracts and public parser facade.</Description>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,28 @@
+* text=auto eol=lf
+
+*.cs text diff=csharp
+*.csproj text
+*.props text
+*.targets text
+*.sln text eol=lf
+*.json text
+*.yml text
+*.yaml text
+*.md text
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.tif binary
+*.tiff binary
+*.bmp binary
+*.pdf binary
+*.zip binary
+*.nupkg binary
+*.snupkg binary
+*.onnx binary

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ocria.NET.Onnx</RootNamespace>
+    <AssemblyName>Ocria.NET.Onnx</AssemblyName>
+    <Description>ONNX Runtime inference pipeline for OCRia-nano-1 in Ocria.NET.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ocria.NET\Ocria.NET.csproj" />
+  </ItemGroup>
+</Project>

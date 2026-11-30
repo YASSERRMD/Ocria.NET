@@ -1,0 +1,59 @@
+# Local scratch and non-committed planning folder
+temp/
+
+# .NET build and packaging outputs
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+publish/
+*.nupkg
+*.snupkg
+*.dgspec.json
+project.assets.json
+project.nuget.cache
+*.nuget.props
+*.nuget.targets
+
+# Test and coverage results
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.xml
+coverage*.json
+BenchmarkDotNet.Artifacts/
+
+# IDE and OS files
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.user
+*.suo
+*.sln.docstates
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Model weights, binary checkpoints, and local caches (never commit weights)
+models/
+.ocria-cache/
+*.onnx
+*.onnx.data
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+
+# Secrets, signing material, and private test documents
+.env
+.env.*
+*.pfx
+*.snk
+*.key
+*.pem
+private-fixtures/

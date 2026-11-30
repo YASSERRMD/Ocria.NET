@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Ocria.NET.Cli</RootNamespace>
+    <AssemblyName>Ocria.NET.Cli</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <Description>Command-line interface for Ocria.NET.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ocria.NET\Ocria.NET.csproj" />
+    <ProjectReference Include="..\Ocria.NET.Onnx\Ocria.NET.Onnx.csproj" />
+    <ProjectReference Include="..\Ocria.NET.Documents\Ocria.NET.Documents.csproj" />
+  </ItemGroup>
+</Project>
