@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\Fixtures\**" CopyToOutputDirectory="PreserveNewest" LinkBase="Fixtures" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Ocria.NET\Ocria.NET.csproj" />
     <ProjectReference Include="..\..\src\Ocria.NET.Onnx\Ocria.NET.Onnx.csproj" />
     <ProjectReference Include="..\..\src\Ocria.NET.Documents\Ocria.NET.Documents.csproj" />
