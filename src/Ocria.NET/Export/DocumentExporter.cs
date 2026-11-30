@@ -130,27 +130,29 @@ public static class DocumentExporter
                     }
                 }
 
-                var blockItems = block.TextItemIds
+                var resolvedItems = block.TextItemIds
                     .Where(itemLookup.ContainsKey)
-                    .Select(id => itemLookup[id].NormalizedText)
-                    .Where(static t => !string.IsNullOrWhiteSpace(t))
+                    .Select(id => itemLookup[id])
+                    .Where(static it => !string.IsNullOrWhiteSpace(it.NormalizedText))
                     .ToArray();
 
-                if (blockItems.Length == 0)
+                if (resolvedItems.Length == 0)
                 {
                     continue;
                 }
 
+                var blockLines = GroupItemsIntoLines(resolvedItems);
+
                 switch (block.Kind)
                 {
                     case LayoutBlockKind.Heading:
-                        sb.Append("## ").Append(string.Join(' ', blockItems));
+                        sb.Append("## ").Append(string.Join(' ', blockLines));
                         break;
                     case LayoutBlockKind.List:
-                        sb.Append(string.Join('\n', blockItems.Select(static line => $"- {line}")));
+                        sb.Append(string.Join('\n', blockLines.Select(static line => $"- {line}")));
                         break;
                     default:
-                        sb.Append(string.Join('\n', blockItems));
+                        sb.Append(string.Join('\n', blockLines));
                         break;
                 }
             }
@@ -207,6 +209,51 @@ public static class DocumentExporter
         }
 
         return null;
+    }
+
+    private static string[] GroupItemsIntoLines(TextItem[] items)
+    {
+        var lines = new List<string>(items.Length);
+        var currentLine = new StringBuilder();
+        TextItem? previous = null;
+
+        foreach (var item in items)
+        {
+            var sameLine = previous is not null && (
+                (item.LineId is not null && string.Equals(item.LineId, previous.LineId, StringComparison.Ordinal)) ||
+                (item.LineId is null && previous.LineId is null && SharesVisualLine(previous.Bounds, item.Bounds)));
+
+            if (sameLine)
+            {
+                currentLine.Append(' ').Append(item.NormalizedText);
+            }
+            else
+            {
+                if (currentLine.Length > 0)
+                {
+                    lines.Add(currentLine.ToString());
+                    currentLine.Clear();
+                }
+
+                currentLine.Append(item.NormalizedText);
+            }
+
+            previous = item;
+        }
+
+        if (currentLine.Length > 0)
+        {
+            lines.Add(currentLine.ToString());
+        }
+
+        return [.. lines];
+    }
+
+    private static bool SharesVisualLine(BoundingBox a, BoundingBox b)
+    {
+        var overlap = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Y, b.Y);
+        var minHeight = Math.Max(1.0, Math.Min(a.Height, b.Height));
+        return overlap >= 0.45 * minHeight;
     }
 
     private static void AppendMarkdownRow(StringBuilder sb, string[,] grid, int row, int colCount)
