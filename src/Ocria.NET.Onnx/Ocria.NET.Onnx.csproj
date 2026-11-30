@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Ocria.NET.Onnx</RootNamespace>
     <AssemblyName>Ocria.NET.Onnx</AssemblyName>
     <Description>ONNX Runtime inference pipeline for OCRia-nano-1 in Ocria.NET.</Description>

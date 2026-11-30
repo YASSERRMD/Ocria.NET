@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Ocria.NET</RootNamespace>
     <AssemblyName>Ocria.NET</AssemblyName>
     <Description>Standalone OCRia-nano-1 .NET SDK contracts and public parser facade.</Description>

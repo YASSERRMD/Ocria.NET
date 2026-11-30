@@ -1,5 +1,3 @@
-using System;
-
 namespace Ocria.NET.Cli;
 
 internal static class Program
