@@ -143,6 +143,15 @@ public sealed class TableLayoutAndExportUnitTests
 
         var plain = DocumentExporter.ToPlainText(doc);
         Assert.Contains("North 1240", plain, StringComparison.Ordinal);
+
+        // Verify serialized keys conform strictly to schemas/document-result.schema.json (no extra BoundingBox.Right/Bottom properties).
+        using var jsonDoc = System.Text.Json.JsonDocument.Parse(json);
+        var root = jsonDoc.RootElement;
+        Assert.True(root.TryGetProperty("documentId", out _));
+        Assert.True(root.TryGetProperty("schemaVersion", out _));
+        var boxEl = root.GetProperty("pages")[0].GetProperty("textItems")[0].GetProperty("bounds");
+        Assert.False(boxEl.TryGetProperty("right", out _));
+        Assert.False(boxEl.TryGetProperty("bottom", out _));
     }
 
     private static TextItem MakeItem(int idx, string text, double x, double y, double w, double h) => new()

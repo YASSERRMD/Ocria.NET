@@ -44,3 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Ported `CtcSequenceDecoder`, `ConfidenceMapper` (distinguishing unavailable from zero), `CoordinateBackprojector`, and direction-aware `ReadingOrderReconstructor`.
   - Added offline recognition unit tests and real end-to-end multilingual parity tests achieving 0 character errors on English, Arabic/RTL+digits, and table fixtures.
   - Documented supported scripts and limitations in `docs/supported-scripts.md`.
+- Phase 06 (Layout, Tables, and Document JSON):
+  - Implemented `TableNetModelContract` inspecting `tablenet.onnx` embedded `liteparse.tablenet` metadata and 13 upstream layout classes.
+  - Ported 68-feature unit preprocessing, dark-ink ruling-line detection, pairwise rule features, and 1024x1024 grey-ink canvas preparation (`TableNetPreprocessor`).
+  - Implemented `OcriaTableLayoutModel`, `TableNetPostprocessor`, `TableGridMapper`, and `LayoutBlockAssembler`.
+  - Implemented deterministic `DocumentIdGenerator`, `OcriaDocumentJsonSerializer`, `DocumentExporter` (plain text and GFM Markdown tables), and upstream field mapping (`docs/upstream/json-field-mapping.md`).
+  - Added offline unit tests and real `tablenet.onnx` table extraction regression tests verifying exact 4x4 table + heading layout extraction and Markdown/JSON export.
+  - Published aligned versioned `schemas/document-result.schema.json`.
