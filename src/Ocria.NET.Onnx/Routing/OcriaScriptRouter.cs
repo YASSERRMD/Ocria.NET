@@ -70,6 +70,20 @@ public sealed class OcriaScriptRouter : IDisposable
     }
 
     /// <summary>
+    /// Runs <c>router.onnx</c> over <paramref name="crops"/> and computes page-level script routing and flip voting.
+    /// </summary>
+    /// <param name="crops">Line crops to route.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The computed <see cref="PageRoutingDecision"/>.</returns>
+    public PageRoutingDecision Route(
+        IReadOnlyList<OcriaPixelBuffer> crops,
+        CancellationToken cancellationToken = default)
+    {
+        var raw = InferProbabilities(crops, cancellationToken);
+        return ScriptRoutingPolicy.Select(crops, raw.CropProbabilities, raw.InferenceElapsed);
+    }
+
+    /// <summary>
     /// Runs <c>router.onnx</c> over <paramref name="crops"/> in batches up to <see cref="MaxBatchSize"/>.
     /// </summary>
     /// <param name="crops">Line crops to classify.</param>
