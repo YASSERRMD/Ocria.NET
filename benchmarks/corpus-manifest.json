@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "1.0",
+  "corpusId": "ocria-net-synthetic-v1",
+  "license": "Apache-2.0",
+  "author": "YASSERRMD",
+  "upstreamReference": {
+    "modelRepository": "llamaindex/OCRia-nano-1",
+    "modelVersion": "1.0.0",
+    "modelRevision": "e11dd1bc9fd346baaa8aa619f735341673ff6578",
+    "liteParseRevision": "820d7ded1c59168d88a3f1a8376ebae90e39012e"
+  },
+  "acceptanceTolerances": {
+    "uprightLatinMaxCer": 0.02,
+    "uprightLatinMaxWer": 0.05,
+    "uprightArabicRtlMaxCer": 0.05,
+    "uprightArabicRtlMaxWer": 0.10,
+    "ocrPdfMaxCer": 0.02,
+    "ocrPdfMaxWer": 0.05,
+    "tableCellMinF1": 0.95,
+    "tableCellMaxCer": 0.02,
+    "untaggedSideways90Note": "OCRia-nano-1 det.onnx and router.onnx handle upright and 180-degree flipped pages (and EXIF/PDF-rotated inputs); untagged 90-degree sideways raw rasters are measured honestly as a known upstream limitation."
+  },
+  "documents": [
+    {
+      "id": "english-upright-png",
+      "fileName": "english_sample.png",
+      "format": "Png",
+      "sha256": "3fbe91ea23492781512f2858c554427adf2e6df8c4947e842697c2786dc273eb",
+      "pageCount": 1,
+      "scripts": ["Latin"],
+      "mode": "Ocr",
+      "expectedText": "Ocria.NET Synthetic Reference Document\nThe quick brown fox jumps over the lazy dog 0123456789.\nLocal ONNX inference verifies deterministic text extraction.\nPage 1 of 1 - Reference Fixture 2026.",
+      "maxCer": 0.02,
+      "maxWer": 0.05,
+      "expectedSupported": true
+    },
+    {
+      "id": "arabic-bilingual-rtl-png",
+      "fileName": "arabic_sample.png",
+      "format": "Png",
+      "sha256": "a5500e6d62aa0f726be6c1027e8912c7e49979ba1c060868427ba820bed03633",
+      "pageCount": 1,
+      "scripts": ["Rtl", "Latin"],
+      "mode": "Ocr",
+      "expectedText": "مرحبا بكم في اختبار اوكريا 2026\nتقرير المستند الرقمي رقم 12345\nBilingual English and Arabic Line 9876",
+      "maxCer": 0.05,
+      "maxWer": 0.10,
+      "expectedSupported": true
+    },
+    {
+      "id": "ruled-table-png",
+      "fileName": "table_sample.png",
+      "format": "Png",
+      "sha256": "2d9045b289a0bf7386e035bdc81c6b4ca3b367d9aed2df11244349f836c3d275",
+      "pageCount": 1,
+      "scripts": ["Latin"],
+      "mode": "Ocr",
+      "expectedText": "Quarterly Summary Table\nRegion Quarter Units Status\nNorth Q1 2026 1240 Active\nSouth Q2 2026 985 Active\nWest Q3 2026 1510 Review",
+      "maxCer": 0.02,
+      "maxWer": 0.05,
+      "expectedSupported": true,
+      "expectedTable": {
+        "rowCount": 4,
+        "columnCount": 4,
+        "rows": [
+          ["Region", "Quarter", "Units", "Status"],
+          ["North", "Q1 2026", "1240", "Active"],
+          ["South", "Q2 2026", "985", "Active"],
+          ["West", "Q3 2026", "1510", "Review"]
+        ]
+      }
+    },
+    {
+      "id": "digital-multipage-pdf-ocr",
+      "fileName": "digital_multipage.pdf",
+      "format": "Pdf",
+      "sha256": "ac54cb006f9602dc35ec1ee59096220b370559f7b1a253b0a4058698389f63ad",
+      "pageCount": 2,
+      "scripts": ["Latin"],
+      "mode": "OcrOnly",
+      "expectedText": "Ocria.NET Digital PDF Page 1\nThis page contains a native embedded PDF text layer.\nReference code: OCRIA-DIG-001\n\nOcria.NET Digital PDF Page 2\nSecond page confirms multi-page range and coordinate handling.",
+      "maxCer": 0.02,
+      "maxWer": 0.05,
+      "expectedSupported": true
+    },
+    {
+      "id": "english-untagged-rotated-90-png",
+      "fileName": "english_rotated_90.png",
+      "format": "Png",
+      "sha256": "e3e5dfd6f75adf69e4d5f9f6609738eaa3a029e2bac669d5d16eae2c4841d5c7",
+      "pageCount": 1,
+      "scripts": ["Latin"],
+      "mode": "Ocr",
+      "expectedText": "Rotated Document Header 90 Degrees\nOrientation verification test line 42.",
+      "maxCer": null,
+      "maxWer": null,
+      "expectedSupported": false,
+      "limitationNote": "Raw 90-degree sideways raster without EXIF orientation metadata is outside OCRia-nano-1 0/180-degree router scope."
+    }
+  ]
+}
