@@ -30,8 +30,12 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>ocr;ocria;ocria-nano-1;onnx;pdf;document-parsing;tables;dotnet</PackageTags>
     <PackageReleaseNotes>See https://github.com/YASSERRMD/Ocria.NET/blob/main/CHANGELOG.md and docs/releases/v0.1.0.md for release notes and upstream model licensing notices.</PackageReleaseNotes>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType Condition="'$(IsPackable)' != 'false'">portable</DebugType>
     <IncludeSymbols Condition="'$(IsPackable)' != 'false'">true</IncludeSymbols>
     <SymbolPackageFormat Condition="'$(IsPackable)' != 'false'">snupkg</SymbolPackageFormat>
+    <EnablePackageValidation Condition="'$(IsPackable)' != 'false'">true</EnablePackageValidation>
     <PackageReadmeFile Condition="'$(IsPackable)' != 'false' and Exists('$(MSBuildThisFileDirectory)README.md')">README.md</PackageReadmeFile>
   </PropertyGroup>
 
