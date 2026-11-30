@@ -39,7 +39,7 @@ BenchmarkDotNet.Artifacts/
 Thumbs.db
 
 # Model weights, binary checkpoints, and local caches (never commit weights)
-models/
+/models/
 .ocria-cache/
 *.onnx
 *.onnx.data
