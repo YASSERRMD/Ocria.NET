@@ -90,65 +90,87 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         options.Validate();
 
-        using var concurrencyLease = await _concurrencyGate.AcquireAsync(cancellationToken).ConfigureAwait(false);
-        var ingested = await _ingestor.IngestDocumentAsync(input, options, cancellationToken).ConfigureAwait(false);
+        using var cancellationScope = OcriaCancellationScope.Create(
+            RuntimeOptions.ResourceLimits,
+            options.ResourceLimitsOverride,
+            cancellationToken);
+        var effectiveToken = cancellationScope.Token;
+        var currentStage = "concurrency_wait";
 
-        var diagnostics = new List<ParseDiagnostic>();
-        var pageResults = new List<PageResult>(ingested.Pages.Count);
-        var docRaw = new StringBuilder();
-        var docNorm = new StringBuilder();
-        ModelProvenance? provenance = null;
-
-        foreach (var page in ingested.Pages)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            cancellationScope.ThrowIfCancelledOrTimedOut(currentStage);
+            using var concurrencyLease = await _concurrencyGate.AcquireAsync(effectiveToken).ConfigureAwait(false);
 
-            PageResult parsedPage;
-            if (!page.RequiresOcr)
+            currentStage = "ingestion";
+            cancellationScope.ThrowIfCancelledOrTimedOut(currentStage);
+            var ingested = await _ingestor.IngestDocumentAsync(input, options, effectiveToken).ConfigureAwait(false);
+
+            var diagnostics = new List<ParseDiagnostic>();
+            var pageResults = new List<PageResult>(ingested.Pages.Count);
+            var docRaw = new StringBuilder();
+            var docNorm = new StringBuilder();
+            ModelProvenance? provenance = null;
+
+            foreach (var page in ingested.Pages)
             {
-                parsedPage = BuildNativePageResult(page, options);
-            }
-            else
-            {
-                var bundle = await _sessionManager.GetOrInitializeAsync(cancellationToken).ConfigureAwait(false);
-                provenance = bundle.Provenance;
-                parsedPage = ParseOcrPage(page, options, bundle, diagnostics, cancellationToken);
+                currentStage = "page_dispatch";
+                cancellationScope.ThrowIfCancelledOrTimedOut(currentStage);
+
+                PageResult parsedPage;
+                if (!page.RequiresOcr)
+                {
+                    parsedPage = BuildNativePageResult(page, options);
+                }
+                else
+                {
+                    currentStage = "model_initialization";
+                    var bundle = await _sessionManager.GetOrInitializeAsync(effectiveToken).ConfigureAwait(false);
+                    provenance = bundle.Provenance;
+
+                    currentStage = "ocr_inference";
+                    parsedPage = ParseOcrPage(page, options, bundle, diagnostics, cancellationScope);
+                }
+
+                pageResults.Add(parsedPage);
+
+                if (docRaw.Length > 0 && !string.IsNullOrEmpty(parsedPage.RawText))
+                {
+                    docRaw.Append("\n\n");
+                }
+
+                if (!string.IsNullOrEmpty(parsedPage.RawText))
+                {
+                    docRaw.Append(parsedPage.RawText);
+                }
+
+                if (docNorm.Length > 0 && !string.IsNullOrEmpty(parsedPage.NormalizedText))
+                {
+                    docNorm.Append("\n\n");
+                }
+
+                if (!string.IsNullOrEmpty(parsedPage.NormalizedText))
+                {
+                    docNorm.Append(parsedPage.NormalizedText);
+                }
             }
 
-            pageResults.Add(parsedPage);
-
-            if (docRaw.Length > 0 && !string.IsNullOrEmpty(parsedPage.RawText))
+            return new DocumentParseResult
             {
-                docRaw.Append("\n\n");
-            }
-
-            if (!string.IsNullOrEmpty(parsedPage.RawText))
-            {
-                docRaw.Append(parsedPage.RawText);
-            }
-
-            if (docNorm.Length > 0 && !string.IsNullOrEmpty(parsedPage.NormalizedText))
-            {
-                docNorm.Append("\n\n");
-            }
-
-            if (!string.IsNullOrEmpty(parsedPage.NormalizedText))
-            {
-                docNorm.Append(parsedPage.NormalizedText);
-            }
+                SchemaVersion = OcriaSchemaVersions.CurrentDraft,
+                DocumentId = DocumentIdGenerator.CreateDocumentId(ingested.ContentSha256),
+                ContentSha256 = ingested.ContentSha256,
+                Pages = pageResults,
+                RawText = docRaw.ToString(),
+                NormalizedText = docNorm.ToString(),
+                Diagnostics = diagnostics,
+                Provenance = provenance
+            };
         }
-
-        return new DocumentParseResult
+        catch (OperationCanceledException) when (cancellationScope.IsTimedOut)
         {
-            SchemaVersion = OcriaSchemaVersions.CurrentDraft,
-            DocumentId = DocumentIdGenerator.CreateDocumentId(ingested.ContentSha256),
-            ContentSha256 = ingested.ContentSha256,
-            Pages = pageResults,
-            RawText = docRaw.ToString(),
-            NormalizedText = docNorm.ToString(),
-            Diagnostics = diagnostics,
-            Provenance = provenance
-        };
+            throw cancellationScope.CreateTimeoutException(currentStage);
+        }
     }
 
     private static PageResult ParseOcrPage(
@@ -156,8 +178,9 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         DocumentInputOptions options,
         OcriaSessionBundle bundle,
         List<ParseDiagnostic> diagnostics,
-        CancellationToken cancellationToken)
+        OcriaCancellationScope cancellationScope)
     {
+        var cancellationToken = cancellationScope.Token;
         if (page.Rgb24Bytes is null || page.PixelWidth <= 0 || page.PixelHeight <= 0)
         {
             throw new OcriaException(
@@ -165,6 +188,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 $"Ingested OCR page {page.PageIndex} did not contain valid RGB24 raster data.");
         }
 
+        cancellationScope.ThrowIfCancelledOrTimedOut("detection");
         var pixels = new OcriaPixelBuffer(page.PixelWidth, page.PixelHeight, 3, page.Rgb24Bytes);
         var quads = bundle.Detector.Detect(pixels, cancellationToken: cancellationToken);
         if (quads.Count == 0)
@@ -183,13 +207,14 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             };
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
+        cancellationScope.ThrowIfCancelledOrTimedOut("line_cropping");
         var crops = new OcriaPixelBuffer[quads.Count];
         for (var i = 0; i < quads.Count; i++)
         {
             crops[i] = LineCropExtractor.CropLine(pixels, quads[i]);
         }
 
+        cancellationScope.ThrowIfCancelledOrTimedOut("script_routing");
         var routing = bundle.Router.Route(crops, cancellationToken);
         var lineGroups = routing.LineGroups;
 
@@ -209,7 +234,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         var recognizedByLine = new RecognizedLineCandidate?[quads.Count];
         foreach (var (group, indices) in groupedIndices)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            cancellationScope.ThrowIfCancelledOrTimedOut("recognition");
             var recognizer = bundle.Recognizers.GetRecognizer(group);
             var batchCrops = new OcriaPixelBuffer[indices.Count];
             for (var j = 0; j < indices.Count; j++)
@@ -248,6 +273,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             }
         }
 
+        cancellationScope.ThrowIfCancelledOrTimedOut("reading_order");
         var (items, rawText, normText) = ReadingOrderReconstructor.Reconstruct(page.PageIndex, validCandidates);
         var effectiveRawText = options.PreserveRawText ? rawText : normText;
         IReadOnlyList<TableResult>? tables = options.EnableTableExtraction ? [] : null;
@@ -269,7 +295,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             }
             else
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                cancellationScope.ThrowIfCancelledOrTimedOut("table_layout");
                 var tnInputs = TableNetPreprocessor.Prepare(items, pixels.Width, pixels.Height, pixels);
                 var rawLogits = bundle.TableModel.Infer(tnInputs, cancellationToken);
                 var decoded = TableNetPostprocessor.Decode(rawLogits);
