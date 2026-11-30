@@ -17,4 +17,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Defined public contracts: `IOcriaParser`, `OcriaErrorCode`, typed `OcriaException` hierarchy, `DocumentInputOptions`, `OcriaRuntimeOptions`, `OcriaResourceLimits`, and immutable `DocumentParseResult` records.
   - Added unit tests covering package boundaries, option validation, geometry invariants, nullability semantics, and structured exceptions.
   - Configured SHA-pinned GitHub Actions CI across `ubuntu-latest`, `windows-latest`, and `macos-latest` with locked restore, format check, build, test, pack, local consumer smoke test, vulnerability scan, and repository hygiene checks.
-  - Added `README.md`, `CONTRIBUTING.md`, `GIT_RULES.md`, `AGENTS.md`, `docs/architecture.md`, `docs/benchmarks.md`, and draft `schemas/document-result.schema.json`.
+  - Added `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `docs/architecture.md`, `docs/benchmarks.md`, and draft `schemas/document-result.schema.json`.

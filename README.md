@@ -52,7 +52,6 @@ dotnet list Ocria.NET.sln package --vulnerable --include-transitive
 - [Architecture](docs/architecture.md)
 - [Benchmarks](docs/benchmarks.md)
 - [Contributing](CONTRIBUTING.md)
-- [Git Rules](GIT_RULES.md)
 - [Security Policy](SECURITY.md)
 - [Third-Party Notices](THIRD-PARTY-NOTICES.md)
 - [Changelog](CHANGELOG.md)
