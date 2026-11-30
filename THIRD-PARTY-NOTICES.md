@@ -35,7 +35,14 @@ Verified license summary (`OCRia-nano-1 MODEL LICENSE`, Licensor: LlamaIndex, In
 
 ### Runtime / Library Packages (`src/`)
 
-No external runtime NuGet packages are referenced in `Ocria.NET`, `Ocria.NET.Onnx`, `Ocria.NET.Documents`, or `Ocria.NET.Cli` as of Phase 02. Native ONNX Runtime, PDF, and image dependencies are audited and listed here in the phases that introduce them.
+| Package | Version | License | Module | Purpose |
+| --- | --- | --- | --- | --- |
+| `SkiaSharp` | `4.158.0` | MIT | `Ocria.NET.Documents` | Cross-platform PNG/JPEG/WebP/TIFF/BMP image decoding |
+| `SkiaSharp.NativeAssets.Linux.NoDependencies` | `4.158.0` | MIT | `Ocria.NET.Documents` | Self-contained Linux native SkiaSharp library |
+| `PDFtoImage` | `5.4.0` | MIT (PDFium: Apache-2.0 / BSD-3) | `Ocria.NET.Documents` | Cross-platform PDFium page rasterization |
+| `PdfPig` | `0.1.16` | Apache-2.0 | `Ocria.NET.Documents` | Pure managed native PDF text extraction |
+
+`Ocria.NET` (core contracts) and `Ocria.NET.Onnx` (prior to Phase 04 ONNX Runtime integration) remain dependency-free.
 
 ### Test Packages (`tests/Ocria.NET.UnitTests/`)
 
