@@ -10,6 +10,37 @@ using Ocria.NET.Onnx.Runtime;
 namespace Ocria.NET.Onnx.Detection;
 
 /// <summary>
+/// Holds decoded line quads together with per-stage timing breakdown for text detection.
+/// </summary>
+public sealed record DetectorStageResult
+{
+    /// <summary>
+    /// Gets the ordered detected text-line quadrilaterals.
+    /// </summary>
+    public required IReadOnlyList<TextQuad> Quads { get; init; }
+
+    /// <summary>
+    /// Gets the wall-clock duration spent resizing and normalizing the input tensor.
+    /// </summary>
+    public required TimeSpan PreprocessElapsed { get; init; }
+
+    /// <summary>
+    /// Gets the wall-clock duration spent inside ONNX Runtime inference.
+    /// </summary>
+    public required TimeSpan InferenceElapsed { get; init; }
+
+    /// <summary>
+    /// Gets the wall-clock duration spent extracting components, expanding boxes, and merging lines.
+    /// </summary>
+    public required TimeSpan PostprocessElapsed { get; init; }
+
+    /// <summary>
+    /// Gets the combined duration of preprocessing, inference, and postprocessing.
+    /// </summary>
+    public TimeSpan TotalElapsed => PreprocessElapsed + InferenceElapsed + PostprocessElapsed;
+}
+
+/// <summary>
 /// Holds raw segmentation probability map output from <c>det.onnx</c>.
 /// </summary>
 public sealed record DetectorRawOutput
@@ -119,10 +150,36 @@ public sealed class OcriaDetector : IDisposable
     /// <param name="image">Input 3-channel RGB image.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The ordered list of detected <see cref="TextQuad"/> instances.</returns>
-    public IReadOnlyList<TextQuad> Detect(OcriaPixelBuffer image, CancellationToken cancellationToken = default)
+    public IReadOnlyList<TextQuad> Detect(OcriaPixelBuffer image, CancellationToken cancellationToken = default) =>
+        DetectWithTiming(image, cancellationToken).Quads;
+
+    /// <summary>
+    /// Runs <c>det.onnx</c> end-to-end and returns detected quads alongside per-stage timing measurements.
+    /// </summary>
+    /// <param name="image">Input 3-channel RGB image.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>A <see cref="DetectorStageResult"/> containing quads and stage timings.</returns>
+    public DetectorStageResult DetectWithTiming(OcriaPixelBuffer image, CancellationToken cancellationToken = default)
     {
-        var raw = InferRaw(image, cancellationToken: cancellationToken);
-        return DetectorPostprocessor.Decode(raw, Threshold, MinScore, MergeRatio);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var prepSw = Stopwatch.StartNew();
+        var prepared = DetectorPreprocessor.Prepare(image, LongSide);
+        prepSw.Stop();
+
+        var raw = RunSession(prepared, cancellationToken);
+
+        var postSw = Stopwatch.StartNew();
+        var quads = DetectorPostprocessor.Decode(raw, Threshold, MinScore, MergeRatio);
+        postSw.Stop();
+
+        return new DetectorStageResult
+        {
+            Quads = quads,
+            PreprocessElapsed = prepSw.Elapsed,
+            InferenceElapsed = raw.InferenceElapsed,
+            PostprocessElapsed = postSw.Elapsed
+        };
     }
 
     /// <summary>
@@ -138,8 +195,14 @@ public sealed class OcriaDetector : IDisposable
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-
         var prepared = DetectorPreprocessor.Prepare(image, longSideOverride ?? LongSide);
+        return RunSession(prepared, cancellationToken);
+    }
+
+    private DetectorRawOutput RunSession(DetectorTensorInput prepared, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var inputTensor = new DenseTensor<float>(
             prepared.TensorData,
             [1, 3, prepared.Height, prepared.Width]);

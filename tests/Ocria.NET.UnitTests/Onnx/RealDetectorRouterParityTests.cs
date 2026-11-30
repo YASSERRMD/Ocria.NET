@@ -77,4 +77,35 @@ public sealed class RealDetectorRouterParityTests(ITestOutputHelper output)
         Assert.False(arRouting.FlipPage180);
         output.WriteLine($"arabic_sample.png: {arQuads.Count} lines, det={arRaw.InferenceElapsed.TotalMilliseconds:F1}ms, router={arRouting.InferenceElapsed.TotalMilliseconds:F1}ms, dom={arRouting.DominantGroup}, lines=[{string.Join(',', arRouting.LineGroups)}]");
     }
+
+    [Fact]
+    public async Task RealDetector_MeasuresColdAndWarmStageTimings()
+    {
+        var modelDir = ResolveModelDirectory();
+        var runtimeOptions = new OcriaRuntimeOptions { ModelDirectory = modelDir };
+        var resolved = ModelDirectoryResolver.Resolve(runtimeOptions);
+        var factory = new OcriaOnnxSessionFactory(runtimeOptions);
+        using var detector = new OcriaDetector(resolved, factory);
+
+        var enRaster = SkiaImageDecoder.Decode(await File.ReadAllBytesAsync(FixturePath("english_sample.png")), OcriaResourceLimits.DefaultMaxImagePixels);
+        var enPixels = new OcriaPixelBuffer(enRaster.Width, enRaster.Height, 3, enRaster.RgbBytes);
+
+        var cold = detector.DetectWithTiming(enPixels);
+        Assert.InRange(cold.Quads.Count, 3, 8);
+        Assert.True(cold.TotalElapsed > TimeSpan.Zero);
+
+        var warmTotals = new List<double>(5);
+        for (var i = 0; i < 5; i++)
+        {
+            var warm = detector.DetectWithTiming(enPixels);
+            Assert.Equal(cold.Quads.Count, warm.Quads.Count);
+            warmTotals.Add(warm.TotalElapsed.TotalMilliseconds);
+        }
+
+        warmTotals.Sort();
+        output.WriteLine(
+            $"english_sample.png cold: prep={cold.PreprocessElapsed.TotalMilliseconds:F2}ms, infer={cold.InferenceElapsed.TotalMilliseconds:F2}ms, post={cold.PostprocessElapsed.TotalMilliseconds:F2}ms, total={cold.TotalElapsed.TotalMilliseconds:F2}ms");
+        output.WriteLine(
+            $"english_sample.png warm (n=5): p50={warmTotals[2]:F2}ms, min={warmTotals[0]:F2}ms, max={warmTotals[^1]:F2}ms");
+    }
 }
