@@ -37,3 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Ported `RouterPreprocessor`, `OcriaScriptRouter`, and `ScriptRoutingPolicy` (`Latin`, `Cjk`, `Rtl`, `World` + 180-degree flip voting).
   - Added offline unit tests and real `det.onnx` + `router.onnx` parity and timing tests.
   - Documented upstream parity alignment and measured stage timings in `docs/upstream/parity-notes.md`.
+- Phase 05 (Recognition and Reading Order):
+  - Implemented pinned vocabulary loader (`RecognitionCharsetLoader`) validating dictionary entry counts and `visual_rtl` metadata.
+  - Ported reusable width-sorted batched CTC line recognizer (`OcriaLineRecognizer`) and all four script recognizers (`LatinRecognizer`, `WorldRecognizer`, `RtlRecognizer`, `CjkRecognizer`, `OcriaRecognizerSet`).
+  - Implemented `RtlBidiReorderer` for visual-to-logical Arabic/RTL reordering preserving embedded LTR digit and Latin runs.
+  - Ported `CtcSequenceDecoder`, `ConfidenceMapper` (distinguishing unavailable from zero), `CoordinateBackprojector`, and direction-aware `ReadingOrderReconstructor`.
+  - Added offline recognition unit tests and real end-to-end multilingual parity tests achieving 0 character errors on English, Arabic/RTL+digits, and table fixtures.
+  - Documented supported scripts and limitations in `docs/supported-scripts.md`.
