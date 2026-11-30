@@ -18,3 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added unit tests covering package boundaries, option validation, geometry invariants, nullability semantics, and structured exceptions.
   - Configured SHA-pinned GitHub Actions CI across `ubuntu-latest`, `windows-latest`, and `macos-latest` with locked restore, format check, build, test, pack, local consumer smoke test, vulnerability scan, and repository hygiene checks.
   - Added `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `docs/architecture.md`, `docs/benchmarks.md`, and draft `schemas/document-result.schema.json`.
+- Phase 02 (Upstream Verification and Model Assets):
+  - Pinned upstream `llamaindex/OCRia-nano-1` (`v1.0.0`, `e11dd1bc9fd346baaa8aa619f735341673ff6578`) and `run-llama/liteparse` (`820d7ded1c59168d88a3f1a8376ebae90e39012e`).
+  - Documented complete artifact inventory, inspected ONNX tensor input/output contracts, and preprocessing/decoding specifications under `docs/upstream/`.
+  - Implemented `OcriaModelManifest`, `OcriaNano1PinnedManifest`, `ModelDirectoryResolver`, `ArtifactIntegrityVerifier`, explicit opt-in `OcriaModelDownloader`, and CLI `models pull` / `models verify` commands.
+  - Added unit tests for manifest validation, missing/corrupt artifacts, and offline mock HTTP download verification.
+  - Added original Apache-2.0 synthetic reference fixtures under `tests/Fixtures/` and updated licensing/reproducibility documentation.

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0",
+  "license": "Apache-2.0",
+  "author": "YASSERRMD",
+  "fixtures": [
+    {
+      "fileName": "english_sample.png",
+      "format": "Png",
+      "sha256": "3fbe91ea23492781512f2858c554427adf2e6df8c4947e842697c2786dc273eb",
+      "expectedSubstrings": [
+        "Ocria.NET Synthetic Reference Document",
+        "The quick brown fox jumps over the lazy dog 0123456789.",
+        "Local ONNX inference verifies deterministic text extraction.",
+        "Page 1 of 1"
+      ]
+    },
+    {
+      "fileName": "arabic_sample.png",
+      "format": "Png",
+      "sha256": "a5500e6d62aa0f726be6c1027e8912c7e49979ba1c060868427ba820bed03633",
+      "expectedSubstrings": [
+        "2026",
+        "12345",
+        "Bilingual English and Arabic Line 9876"
+      ]
+    },
+    {
+      "fileName": "table_sample.png",
+      "format": "Png",
+      "sha256": "2d9045b289a0bf7386e035bdc81c6b4ca3b367d9aed2df11244349f836c3d275",
+      "expectedSubstrings": [
+        "Quarterly Summary Table",
+        "Region",
+        "Quarter",
+        "Units",
+        "Status",
+        "North",
+        "1240",
+        "South",
+        "985",
+        "West",
+        "1510"
+      ]
+    },
+    {
+      "fileName": "english_rotated_90.png",
+      "format": "Png",
+      "sha256": "e3e5dfd6f75adf69e4d5f9f6609738eaa3a029e2bac669d5d16eae2c4841d5c7",
+      "expectedSubstrings": [
+        "Rotated Document Header 90 Degrees",
+        "Orientation verification test line 42."
+      ]
+    },
+    {
+      "fileName": "digital_multipage.pdf",
+      "format": "Pdf",
+      "sha256": "ac54cb006f9602dc35ec1ee59096220b370559f7b1a253b0a4058698389f63ad",
+      "expectedSubstrings": [
+        "Ocria.NET Digital PDF Page 1",
+        "OCRIA-DIG-001",
+        "Ocria.NET Digital PDF Page 2"
+      ]
+    }
+  ]
+}
