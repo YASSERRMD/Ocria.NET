@@ -37,12 +37,13 @@ Verified license summary (`OCRia-nano-1 MODEL LICENSE`, Licensor: LlamaIndex, In
 
 | Package | Version | License | Module | Purpose |
 | --- | --- | --- | --- | --- |
+| `Microsoft.ML.OnnxRuntime` | `1.32.0` | MIT | `Ocria.NET.Onnx` | Local CPU ONNX model inference |
 | `SkiaSharp` | `4.158.0` | MIT | `Ocria.NET.Documents` | Cross-platform PNG/JPEG/WebP/TIFF/BMP image decoding |
 | `SkiaSharp.NativeAssets.Linux.NoDependencies` | `4.158.0` | MIT | `Ocria.NET.Documents` | Self-contained Linux native SkiaSharp library |
 | `PDFtoImage` | `5.4.0` | MIT (PDFium: Apache-2.0 / BSD-3) | `Ocria.NET.Documents` | Cross-platform PDFium page rasterization |
 | `PdfPig` | `0.1.16` | Apache-2.0 | `Ocria.NET.Documents` | Pure managed native PDF text extraction |
 
-`Ocria.NET` (core contracts) and `Ocria.NET.Onnx` (prior to Phase 04 ONNX Runtime integration) remain dependency-free.
+`Ocria.NET` (core contracts) remains dependency-free.
 
 ### Test Packages (`tests/Ocria.NET.UnitTests/`)
 
