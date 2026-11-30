@@ -24,3 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Implemented `OcriaModelManifest`, `OcriaNano1PinnedManifest`, `ModelDirectoryResolver`, `ArtifactIntegrityVerifier`, explicit opt-in `OcriaModelDownloader`, and CLI `models pull` / `models verify` commands.
   - Added unit tests for manifest validation, missing/corrupt artifacts, and offline mock HTTP download verification.
   - Added original Apache-2.0 synthetic reference fixtures under `tests/Fixtures/` and updated licensing/reproducibility documentation.
+- Phase 03 (Document Ingestion and Geometry):
+  - Implemented magic-byte `DocumentFormatSniffer` (PDF, PNG, JPEG, WebP, TIFF, BMP) and `BoundedStreamReader` with incremental SHA-256 and strict byte limits.
+  - Added `SkiaImageDecoder` (`SkiaSharp 4.158.0`) with pre-allocation pixel limit enforcement and EXIF orientation normalization.
+  - Added `PdfRenderAdapter` (`PDFtoImage 5.4.0` / PDFium), `NativePdfTextAdapter` (`PdfPig 0.1.16`), and `ScannedPagePolicy` for trustworthy native text vs. OCR fallback.
+  - Implemented `PageRotationMapper`, `CoordinateConverter`, and `DocumentIngestionService` with linked timeout cancellation and limit enforcement.
+  - Added fixture and hostile-input tests covering PNG, multi-page digital PDF, PDFium rendering, limits, corrupt files, rotation, and coordinate conversion.
+  - Documented native runtime dependencies in `docs/platform-dependencies.md` and `THIRD-PARTY-NOTICES.md`.
