@@ -19,6 +19,9 @@ if [ ! -d "${PACKAGE_DIR}" ]; then
 fi
 
 PACKAGE_DIR="$(cd "${PACKAGE_DIR}" && pwd)"
+if [ -n "${MODEL_DIR}" ] && [ -d "${MODEL_DIR}" ]; then
+  MODEL_DIR="$(cd "${MODEL_DIR}" && pwd)"
+fi
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ocria-local-consumer.XXXXXX")"
 trap 'rm -rf "${WORK_DIR}"' EXIT
 
