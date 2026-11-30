@@ -114,6 +114,18 @@ public sealed class OcriaDetector : IDisposable
     public float MergeRatio { get; }
 
     /// <summary>
+    /// Runs <c>det.onnx</c> inference and decodes detected text-line quadrilaterals in original image pixel coordinates.
+    /// </summary>
+    /// <param name="image">Input 3-channel RGB image.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The ordered list of detected <see cref="TextQuad"/> instances.</returns>
+    public IReadOnlyList<TextQuad> Detect(OcriaPixelBuffer image, CancellationToken cancellationToken = default)
+    {
+        var raw = InferRaw(image, cancellationToken: cancellationToken);
+        return DetectorPostprocessor.Decode(raw, Threshold, MinScore, MergeRatio);
+    }
+
+    /// <summary>
     /// Runs <c>det.onnx</c> on <paramref name="image"/> and returns the raw segmentation probability map.
     /// </summary>
     /// <param name="image">Input 3-channel RGB image.</param>
