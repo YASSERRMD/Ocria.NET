@@ -58,4 +58,16 @@ public sealed class PlatformCompatibilityTests
         Assert.Equal(Architecture.X64, RuntimeInformation.ProcessArchitecture);
         Assert.StartsWith("linux", RuntimeInformation.RuntimeIdentifier, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void MacOsArm64_NativeRuntimeContractCheck()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            return;
+        }
+
+        Assert.Equal(Architecture.Arm64, RuntimeInformation.ProcessArchitecture);
+        Assert.StartsWith("osx", RuntimeInformation.RuntimeIdentifier, StringComparison.OrdinalIgnoreCase);
+    }
 }
