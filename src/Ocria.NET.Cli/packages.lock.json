@@ -35,6 +35,7 @@
         "dependencies": {
           "Ocria.NET": "[0.1.0, )",
           "PDFtoImage": "[5.4.0, )",
+          "PdfPig": "[0.1.16, )",
           "SkiaSharp": "[4.158.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.158.0, )"
         }
@@ -44,6 +45,12 @@
         "dependencies": {
           "Ocria.NET": "[0.1.0, )"
         }
+      },
+      "PdfPig": {
+        "type": "CentralTransitive",
+        "requested": "[0.1.16, )",
+        "resolved": "0.1.16",
+        "contentHash": "qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA=="
       },
       "PDFtoImage": {
         "type": "CentralTransitive",
@@ -111,6 +118,7 @@
         "dependencies": {
           "Ocria.NET": "[0.1.0, )",
           "PDFtoImage": "[5.4.0, )",
+          "PdfPig": "[0.1.16, )",
           "SkiaSharp": "[4.158.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.158.0, )"
         }
@@ -120,6 +128,12 @@
         "dependencies": {
           "Ocria.NET": "[0.1.0, )"
         }
+      },
+      "PdfPig": {
+        "type": "CentralTransitive",
+        "requested": "[0.1.16, )",
+        "resolved": "0.1.16",
+        "contentHash": "qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA=="
       },
       "PDFtoImage": {
         "type": "CentralTransitive",
