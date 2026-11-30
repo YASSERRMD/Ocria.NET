@@ -31,3 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Implemented `PageRotationMapper`, `CoordinateConverter`, and `DocumentIngestionService` with linked timeout cancellation and limit enforcement.
   - Added fixture and hostile-input tests covering PNG, multi-page digital PDF, PDFium rendering, limits, corrupt files, rotation, and coordinate conversion.
   - Documented native runtime dependencies in `docs/platform-dependencies.md` and `THIRD-PARTY-NOTICES.md`.
+- Phase 04 (OCR Detection and Routing):
+  - Integrated `Microsoft.ML.OnnxRuntime 1.32.0` via deterministic CPU `OcriaOnnxSessionFactory`.
+  - Ported OpenCV-compatible image primitives (`OcriaImageOps`), `DetectorPreprocessor`, `OcriaDetector`, `DetectorPostprocessor`, and `LineCropExtractor` from pinned LiteParse (`820d7ded1c59168d88a3f1a8376ebae90e39012e`).
+  - Ported `RouterPreprocessor`, `OcriaScriptRouter`, and `ScriptRoutingPolicy` (`Latin`, `Cjk`, `Rtl`, `World` + 180-degree flip voting).
+  - Added offline unit tests and real `det.onnx` + `router.onnx` parity and timing tests.
+  - Documented upstream parity alignment and measured stage timings in `docs/upstream/parity-notes.md`.
