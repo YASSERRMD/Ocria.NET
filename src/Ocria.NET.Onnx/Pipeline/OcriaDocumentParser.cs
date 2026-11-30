@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Ocria.NET.Onnx.Detection;
@@ -20,6 +21,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
     private readonly OcriaSessionManager _sessionManager;
     private readonly bool _ownsSessionManager;
     private readonly IOcriaDocumentIngestor _ingestor;
+    private readonly IOcriaDiagnosticsObserver _diagnosticsObserver;
     private readonly OcriaConcurrencyGate _concurrencyGate;
     private volatile bool _disposed;
 
@@ -29,10 +31,12 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
     /// </summary>
     /// <param name="runtimeOptions">Validated runtime and local model directory options.</param>
     /// <param name="ingestor">Document ingestor responsible for PDF/image decoding.</param>
+    /// <param name="diagnosticsObserver">Optional observer for non-sensitive structured stage telemetry and diagnostics.</param>
     public OcriaDocumentParser(
         OcriaRuntimeOptions runtimeOptions,
-        IOcriaDocumentIngestor ingestor)
-        : this(new OcriaSessionManager(runtimeOptions), ingestor, ownsSessionManager: true)
+        IOcriaDocumentIngestor ingestor,
+        IOcriaDiagnosticsObserver? diagnosticsObserver = null)
+        : this(new OcriaSessionManager(runtimeOptions), ingestor, diagnosticsObserver, ownsSessionManager: true)
     {
     }
 
@@ -41,6 +45,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
     /// </summary>
     /// <param name="sessionManager">Shared reusable ONNX session manager.</param>
     /// <param name="ingestor">Document ingestor responsible for PDF/image decoding.</param>
+    /// <param name="diagnosticsObserver">Optional observer for non-sensitive structured stage telemetry and diagnostics.</param>
     /// <param name="ownsSessionManager">
     /// <see langword="true"/> to dispose <paramref name="sessionManager"/> when this parser is disposed;
     /// <see langword="false"/> when lifetime is managed by a DI container.
@@ -48,6 +53,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
     public OcriaDocumentParser(
         OcriaSessionManager sessionManager,
         IOcriaDocumentIngestor ingestor,
+        IOcriaDiagnosticsObserver? diagnosticsObserver = null,
         bool ownsSessionManager = false)
     {
         ArgumentNullException.ThrowIfNull(sessionManager);
@@ -55,6 +61,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
 
         _sessionManager = sessionManager;
         _ingestor = ingestor;
+        _diagnosticsObserver = diagnosticsObserver ?? NullOcriaDiagnosticsObserver.Instance;
         _ownsSessionManager = ownsSessionManager;
         _concurrencyGate = new OcriaConcurrencyGate(sessionManager.Options.ResourceLimits.MaxConcurrentDocuments);
     }
@@ -90,6 +97,8 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         options.Validate();
 
+        var collector = new OcriaDiagnosticsCollector(_diagnosticsObserver);
+        var docStart = Stopwatch.GetTimestamp();
         using var cancellationScope = OcriaCancellationScope.Create(
             RuntimeOptions.ResourceLimits,
             options.ResourceLimitsOverride,
@@ -101,12 +110,14 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         {
             cancellationScope.ThrowIfCancelledOrTimedOut(currentStage);
             using var concurrencyLease = await _concurrencyGate.AcquireAsync(effectiveToken).ConfigureAwait(false);
+            collector.RecordStage("concurrency_wait", concurrencyLease.WaitDuration);
 
             currentStage = "ingestion";
+            var ingestStart = Stopwatch.GetTimestamp();
             cancellationScope.ThrowIfCancelledOrTimedOut(currentStage);
             var ingested = await _ingestor.IngestDocumentAsync(input, options, effectiveToken).ConfigureAwait(false);
+            collector.RecordStage("ingestion", ingestStart, itemCount: ingested.Pages.Count);
 
-            var diagnostics = new List<ParseDiagnostic>();
             var pageResults = new List<PageResult>(ingested.Pages.Count);
             var docRaw = new StringBuilder();
             var docNorm = new StringBuilder();
@@ -120,16 +131,25 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 PageResult parsedPage;
                 if (!page.RequiresOcr)
                 {
+                    var nativeStart = Stopwatch.GetTimestamp();
                     parsedPage = BuildNativePageResult(page, options);
+                    collector.RecordStage("page_native", nativeStart, page.PageIndex, parsedPage.TextItems.Count);
                 }
                 else
                 {
                     currentStage = "model_initialization";
+                    var initStart = Stopwatch.GetTimestamp();
+                    var wasInitialized = _sessionManager.IsInitialized;
                     var bundle = await _sessionManager.GetOrInitializeAsync(effectiveToken).ConfigureAwait(false);
+                    if (!wasInitialized)
+                    {
+                        collector.RecordStage("model_initialization", initStart);
+                    }
+
                     provenance = bundle.Provenance;
 
                     currentStage = "ocr_inference";
-                    parsedPage = ParseOcrPage(page, options, bundle, diagnostics, cancellationScope);
+                    parsedPage = ParseOcrPage(page, options, bundle, collector, cancellationScope);
                 }
 
                 pageResults.Add(parsedPage);
@@ -155,6 +175,8 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 }
             }
 
+            collector.RecordStage("document_complete", docStart, itemCount: pageResults.Count);
+
             return new DocumentParseResult
             {
                 SchemaVersion = OcriaSchemaVersions.CurrentDraft,
@@ -163,13 +185,24 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 Pages = pageResults,
                 RawText = docRaw.ToString(),
                 NormalizedText = docNorm.ToString(),
-                Diagnostics = diagnostics,
+                Diagnostics = collector.Diagnostics,
                 Provenance = provenance
             };
         }
         catch (OperationCanceledException) when (cancellationScope.IsTimedOut)
         {
+            collector.RecordStage(currentStage, docStart, succeeded: false, errorCode: OcriaErrorCode.InputLimitExceeded);
             throw cancellationScope.CreateTimeoutException(currentStage);
+        }
+        catch (OperationCanceledException)
+        {
+            collector.RecordStage(currentStage, docStart, succeeded: false, errorCode: OcriaErrorCode.OperationCancelled);
+            throw;
+        }
+        catch (OcriaException ex)
+        {
+            collector.RecordStage(currentStage, docStart, succeeded: false, errorCode: ex.ErrorCode);
+            throw;
         }
     }
 
@@ -177,7 +210,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         OcriaIngestedPage page,
         DocumentInputOptions options,
         OcriaSessionBundle bundle,
-        List<ParseDiagnostic> diagnostics,
+        OcriaDiagnosticsCollector collector,
         OcriaCancellationScope cancellationScope)
     {
         var cancellationToken = cancellationScope.Token;
@@ -189,8 +222,11 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         }
 
         cancellationScope.ThrowIfCancelledOrTimedOut("detection");
+        var detStart = Stopwatch.GetTimestamp();
         var pixels = new OcriaPixelBuffer(page.PixelWidth, page.PixelHeight, 3, page.Rgb24Bytes);
         var quads = bundle.Detector.Detect(pixels, cancellationToken: cancellationToken);
+        collector.RecordStage("detection", detStart, page.PageIndex, quads.Count);
+
         if (quads.Count == 0)
         {
             return new PageResult
@@ -215,7 +251,9 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         }
 
         cancellationScope.ThrowIfCancelledOrTimedOut("script_routing");
+        var routeStart = Stopwatch.GetTimestamp();
         var routing = bundle.Router.Route(crops, cancellationToken);
+        collector.RecordStage("script_routing", routeStart, page.PageIndex, crops.Length);
         var lineGroups = routing.LineGroups;
 
         var groupedIndices = new Dictionary<OcriaScriptGroup, List<int>>();
@@ -231,6 +269,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             list.Add(i);
         }
 
+        var recStart = Stopwatch.GetTimestamp();
         var recognizedByLine = new RecognizedLineCandidate?[quads.Count];
         foreach (var (group, indices) in groupedIndices)
         {
@@ -273,6 +312,8 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             }
         }
 
+        collector.RecordStage("recognition", recStart, page.PageIndex, validCandidates.Count);
+
         cancellationScope.ThrowIfCancelledOrTimedOut("reading_order");
         var (items, rawText, normText) = ReadingOrderReconstructor.Reconstruct(page.PageIndex, validCandidates);
         var effectiveRawText = options.PreserveRawText ? rawText : normText;
@@ -284,18 +325,17 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         {
             if (items.Count > MaxTableNetUnits)
             {
-                diagnostics.Add(new ParseDiagnostic
-                {
-                    Code = OcriaErrorCode.UnsupportedOperation,
-                    Severity = DiagnosticSeverity.Warning,
-                    Message = $"TableNet layout extraction was skipped on page {page.PageIndex} because unit count ({items.Count}) exceeds TableNet maximum ({MaxTableNetUnits}).",
-                    PageIndex = page.PageIndex
-                });
+                collector.Add(
+                    OcriaErrorCode.UnsupportedOperation,
+                    DiagnosticSeverity.Warning,
+                    $"TableNet layout extraction was skipped on page {page.PageIndex} because unit count ({items.Count}) exceeds TableNet maximum ({MaxTableNetUnits}).",
+                    page.PageIndex);
                 blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : null;
             }
             else
             {
                 cancellationScope.ThrowIfCancelledOrTimedOut("table_layout");
+                var tableStart = Stopwatch.GetTimestamp();
                 var tnInputs = TableNetPreprocessor.Prepare(items, pixels.Width, pixels.Height, pixels);
                 var rawLogits = bundle.TableModel.Infer(tnInputs, cancellationToken);
                 var decoded = TableNetPostprocessor.Decode(rawLogits);
@@ -305,19 +345,18 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 blocks = options.EnableLayoutAnalysis
                     ? LayoutBlockAssembler.AssembleBlocks(page.PageIndex, items, decoded, tables ?? [])
                     : null;
+                collector.RecordStage("table_layout", tableStart, page.PageIndex, tables?.Count ?? 0);
             }
         }
         else
         {
             if (runTableNet && bundle.TableModel is null)
             {
-                diagnostics.Add(new ParseDiagnostic
-                {
-                    Code = OcriaErrorCode.ModelArtifactMissing,
-                    Severity = DiagnosticSeverity.Warning,
-                    Message = "Optional tablenet.onnx artifact is absent; returning reading-order blocks without table extraction.",
-                    PageIndex = page.PageIndex
-                });
+                collector.Add(
+                    OcriaErrorCode.ModelArtifactMissing,
+                    DiagnosticSeverity.Warning,
+                    "Optional tablenet.onnx artifact is absent; returning reading-order blocks without table extraction.",
+                    page.PageIndex);
             }
 
             blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : null;
