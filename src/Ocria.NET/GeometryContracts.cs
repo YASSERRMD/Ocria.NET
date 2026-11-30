@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Ocria.NET;
 
 /// <summary>
@@ -195,10 +197,12 @@ public sealed record BoundingBox
     /// <summary>
     /// Gets the right edge coordinate (<see cref="X"/> + <see cref="Width"/>).
     /// </summary>
+    [JsonIgnore]
     public double Right => X + Width;
 
     /// <summary>
     /// Gets the bottom/far edge coordinate (<see cref="Y"/> + <see cref="Height"/>).
     /// </summary>
+    [JsonIgnore]
     public double Bottom => Y + Height;
 }
