@@ -99,6 +99,26 @@ public class OcriaLineRecognizer : IDisposable
     public int TimestepStride { get; }
 
     /// <summary>
+    /// Runs batched ONNX inference and CTC decoding for all provided line crops.
+    /// </summary>
+    /// <param name="crops">Cropped line images.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Decoded line readings in input crop order and total ONNX inference elapsed time.</returns>
+    public (IReadOnlyList<DecodedLineReading> Readings, TimeSpan InferenceElapsed) Recognize(
+        IReadOnlyList<OcriaPixelBuffer> crops,
+        CancellationToken cancellationToken = default)
+    {
+        var (sequences, elapsed) = InferRawSequences(crops, cancellationToken);
+        var decoded = new DecodedLineReading[sequences.Count];
+        for (var i = 0; i < sequences.Count; i++)
+        {
+            decoded[i] = CtcSequenceDecoder.Decode(sequences[i], Charset);
+        }
+
+        return (decoded, elapsed);
+    }
+
+    /// <summary>
     /// Runs width-sorted batched ONNX inference on <paramref name="crops"/> and returns raw CTC sequences in original crop order.
     /// </summary>
     /// <param name="crops">Cropped line images.</param>
