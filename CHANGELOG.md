@@ -60,3 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added Console (`samples/Console`) and ASP.NET Core Minimal API (`samples/AspNetCore`) consumer samples.
   - Added `tests/Ocria.NET.IntegrationTests` covering offline DI/concurrency/cancellation/timeout/fail-closed behavior and real end-to-end multilingual + table + PDFium OCR parsing.
   - Published [docs/quickstart.md](docs/quickstart.md) and updated `README.md`.
+- Phase 08 (Benchmarks, Security, and Compatibility):
+  - Added licensed benchmark corpus manifest (`benchmarks/corpus-manifest.json`) with declared CER/WER and table tolerances.
+  - Added `tests/Ocria.NET.ParityTests` implementing Levenshtein CER/WER, table structure cell F1, and full corpus parity tests (measured `0.0000` CER/WER on upright English, Arabic/RTL+digits, ruled 4x4 table, and 2-page PDFium OCR; `1.0000` table cell F1; honest reporting of untagged 90-degree sideways raster limitation).
+  - Added `benchmarks/Ocria.NET.Benchmarks` deterministic latency and memory runner and published measured Apple M4 (`osx-arm64`) cold/warm p50/p95/p99 and memory metrics in `docs/benchmarks.md`.
+  - Added `PlatformCompatibilityTests` and `docs/platform-compatibility.md` documenting verified `win-x64`, `linux-x64`, and `osx-arm64` coverage alongside unadvertised RIDs.
+  - Added `HostileInputSecurityTests` covering pixel bombs, non-seekable oversize streams, truncated/corrupt payloads, spoofed filename hints, path traversal, non-HTTPS manifests, and text redaction.
+  - Published `docs/security-and-license-audit.md` recording 0 vulnerable packages across all 10 projects, full transitive license inventory, and security control dispositions.
