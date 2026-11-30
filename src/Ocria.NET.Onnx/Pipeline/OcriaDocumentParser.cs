@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.Text;
-using Ocria.NET.Models;
 using Ocria.NET.Onnx.Detection;
 using Ocria.NET.Onnx.Imaging;
 using Ocria.NET.Onnx.Layout;
-using Ocria.NET.Onnx.Models;
 using Ocria.NET.Onnx.Recognition;
 using Ocria.NET.Onnx.Routing;
 using Ocria.NET.Onnx.Runtime;
@@ -13,39 +11,65 @@ namespace Ocria.NET.Onnx.Pipeline;
 
 /// <summary>
 /// Full local OCRia-nano-1 document parsing pipeline implementing <see cref="IOcriaParser"/>.
-/// Combines decoupled document ingestion with ONNX detection, script routing, multilingual CTC recognition,
-/// reading-order reconstruction, and optional TableNet layout/table extraction.
+/// Combines decoupled document ingestion with reusable ONNX sessions managed by <see cref="OcriaSessionManager"/>.
 /// </summary>
 public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
 {
-    private readonly OcriaRuntimeOptions _runtimeOptions;
+    private const int MaxTableNetUnits = 1500;
+
+    private readonly OcriaSessionManager _sessionManager;
+    private readonly bool _ownsSessionManager;
     private readonly IOcriaDocumentIngestor _ingestor;
-    private readonly object _initGate = new();
-    private ResolvedModelArtifacts? _resolvedArtifacts;
-    private IReadOnlyDictionary<string, string>? _verifiedDigests;
-    private OcriaOnnxSessionFactory? _sessionFactory;
-    private OcriaDetector? _detector;
-    private OcriaScriptRouter? _router;
-    private OcriaRecognizerSet? _recognizers;
-    private OcriaTableLayoutModel? _tableModel;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     /// <summary>
-    /// Initializes a new <see cref="OcriaDocumentParser"/> with validated runtime options and a document ingestor.
+    /// Initializes a new <see cref="OcriaDocumentParser"/> that owns its <see cref="OcriaSessionManager"/>.
     /// Models are never downloaded silently during construction or inference.
     /// </summary>
-    /// <param name="runtimeOptions">Runtime and local model directory options.</param>
+    /// <param name="runtimeOptions">Validated runtime and local model directory options.</param>
     /// <param name="ingestor">Document ingestor responsible for PDF/image decoding.</param>
     public OcriaDocumentParser(
         OcriaRuntimeOptions runtimeOptions,
         IOcriaDocumentIngestor ingestor)
+        : this(new OcriaSessionManager(runtimeOptions), ingestor, ownsSessionManager: true)
     {
-        ArgumentNullException.ThrowIfNull(runtimeOptions);
-        ArgumentNullException.ThrowIfNull(ingestor);
-        runtimeOptions.Validate();
+    }
 
-        _runtimeOptions = runtimeOptions;
+    /// <summary>
+    /// Initializes a new <see cref="OcriaDocumentParser"/> backed by an externally managed <see cref="OcriaSessionManager"/>.
+    /// </summary>
+    /// <param name="sessionManager">Shared reusable ONNX session manager.</param>
+    /// <param name="ingestor">Document ingestor responsible for PDF/image decoding.</param>
+    /// <param name="ownsSessionManager">
+    /// <see langword="true"/> to dispose <paramref name="sessionManager"/> when this parser is disposed;
+    /// <see langword="false"/> when lifetime is managed by a DI container.
+    /// </param>
+    public OcriaDocumentParser(
+        OcriaSessionManager sessionManager,
+        IOcriaDocumentIngestor ingestor,
+        bool ownsSessionManager = false)
+    {
+        ArgumentNullException.ThrowIfNull(sessionManager);
+        ArgumentNullException.ThrowIfNull(ingestor);
+
+        _sessionManager = sessionManager;
         _ingestor = ingestor;
+        _ownsSessionManager = ownsSessionManager;
+    }
+
+    /// <summary>
+    /// Gets the runtime options associated with this parser.
+    /// </summary>
+    public OcriaRuntimeOptions RuntimeOptions => _sessionManager.Options;
+
+    /// <summary>
+    /// Eagerly verifies local model artifacts and warms up reusable ONNX inference sessions.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public async Task WarmUpAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _sessionManager.WarmUpAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -65,7 +89,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         var pageResults = new List<PageResult>(ingested.Pages.Count);
         var docRaw = new StringBuilder();
         var docNorm = new StringBuilder();
-        var usedOcr = false;
+        ModelProvenance? provenance = null;
 
         foreach (var page in ingested.Pages)
         {
@@ -78,9 +102,9 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             }
             else
             {
-                usedOcr = true;
-                await EnsureModelsLoadedAsync(cancellationToken).ConfigureAwait(false);
-                parsedPage = ParseOcrPage(page, options, diagnostics, cancellationToken);
+                var bundle = await _sessionManager.GetOrInitializeAsync(cancellationToken).ConfigureAwait(false);
+                provenance = bundle.Provenance;
+                parsedPage = ParseOcrPage(page, options, bundle, diagnostics, cancellationToken);
             }
 
             pageResults.Add(parsedPage);
@@ -106,8 +130,6 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             }
         }
 
-        var provenance = BuildProvenance(usedOcr);
-
         return new DocumentParseResult
         {
             SchemaVersion = OcriaSchemaVersions.CurrentDraft,
@@ -121,66 +143,10 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         };
     }
 
-    private async Task EnsureModelsLoadedAsync(CancellationToken cancellationToken)
-    {
-        if (_detector is not null)
-        {
-            return;
-        }
-
-        var resolved = ModelDirectoryResolver.Resolve(_runtimeOptions);
-        IReadOnlyDictionary<string, string>? verifiedDigests = null;
-        if (_runtimeOptions.VerifyArtifactHashes)
-        {
-            verifiedDigests = await ArtifactIntegrityVerifier.VerifyAllAsync(resolved, cancellationToken).ConfigureAwait(false);
-        }
-
-        lock (_initGate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_detector is not null)
-            {
-                return;
-            }
-
-            var factory = new OcriaOnnxSessionFactory(_runtimeOptions);
-            OcriaDetector? det = null;
-            OcriaScriptRouter? router = null;
-            OcriaRecognizerSet? recs = null;
-            OcriaTableLayoutModel? table = null;
-
-            try
-            {
-                det = new OcriaDetector(resolved, factory);
-                router = new OcriaScriptRouter(resolved, factory);
-                recs = new OcriaRecognizerSet(resolved, factory);
-                if (resolved.ArtifactPaths.ContainsKey(OcriaModelArtifactRole.TableLayoutOnnx))
-                {
-                    table = new OcriaTableLayoutModel(resolved, factory);
-                }
-            }
-            catch
-            {
-                table?.Dispose();
-                recs?.Dispose();
-                router?.Dispose();
-                det?.Dispose();
-                throw;
-            }
-
-            _resolvedArtifacts = resolved;
-            _verifiedDigests = verifiedDigests;
-            _sessionFactory = factory;
-            _detector = det;
-            _router = router;
-            _recognizers = recs;
-            _tableModel = table;
-        }
-    }
-
-    private PageResult ParseOcrPage(
+    private static PageResult ParseOcrPage(
         OcriaIngestedPage page,
         DocumentInputOptions options,
+        OcriaSessionBundle bundle,
         List<ParseDiagnostic> diagnostics,
         CancellationToken cancellationToken)
     {
@@ -192,7 +158,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         }
 
         var pixels = new OcriaPixelBuffer(page.PixelWidth, page.PixelHeight, 3, page.Rgb24Bytes);
-        var quads = _detector!.Detect(pixels, cancellationToken: cancellationToken);
+        var quads = bundle.Detector.Detect(pixels, cancellationToken: cancellationToken);
         if (quads.Count == 0)
         {
             return new PageResult
@@ -204,8 +170,8 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 RawText = string.Empty,
                 NormalizedText = string.Empty,
                 TextItems = [],
-                Blocks = [],
-                Tables = []
+                Blocks = options.EnableLayoutAnalysis ? [] : null,
+                Tables = options.EnableTableExtraction ? [] : null
             };
         }
 
@@ -216,7 +182,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             crops[i] = LineCropExtractor.CropLine(pixels, quads[i]);
         }
 
-        var routing = _router!.Route(crops, cancellationToken);
+        var routing = bundle.Router.Route(crops, cancellationToken);
         var lineGroups = routing.LineGroups;
 
         var groupedIndices = new Dictionary<OcriaScriptGroup, List<int>>();
@@ -236,7 +202,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         foreach (var (group, indices) in groupedIndices)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var recognizer = _recognizers!.GetRecognizer(group);
+            var recognizer = bundle.Recognizers.GetRecognizer(group);
             var batchCrops = new OcriaPixelBuffer[indices.Count];
             for (var j = 0; j < indices.Count; j++)
             {
@@ -276,13 +242,12 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
 
         var (items, rawText, normText) = ReadingOrderReconstructor.Reconstruct(page.PageIndex, validCandidates);
         var effectiveRawText = options.PreserveRawText ? rawText : normText;
-        IReadOnlyList<TableResult> tables = [];
-        IReadOnlyList<LayoutBlock> blocks;
+        IReadOnlyList<TableResult>? tables = options.EnableTableExtraction ? [] : null;
+        IReadOnlyList<LayoutBlock>? blocks;
 
         var runTableNet = (options.EnableTableExtraction || options.EnableLayoutAnalysis) && items.Count > 0;
-        if (runTableNet && _tableModel is not null)
+        if (runTableNet && bundle.TableModel is not null)
         {
-            const int MaxTableNetUnits = 1500;
             if (items.Count > MaxTableNetUnits)
             {
                 diagnostics.Add(new ParseDiagnostic
@@ -292,25 +257,25 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                     Message = $"TableNet layout extraction was skipped on page {page.PageIndex} because unit count ({items.Count}) exceeds TableNet maximum ({MaxTableNetUnits}).",
                     PageIndex = page.PageIndex
                 });
-                blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : [];
+                blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : null;
             }
             else
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var tnInputs = TableNetPreprocessor.Prepare(items, pixels.Width, pixels.Height, pixels);
-                var rawLogits = _tableModel.Infer(tnInputs, cancellationToken);
+                var rawLogits = bundle.TableModel.Infer(tnInputs, cancellationToken);
                 var decoded = TableNetPostprocessor.Decode(rawLogits);
                 tables = options.EnableTableExtraction
                     ? TableGridMapper.MapTables(page.PageIndex, items, decoded)
-                    : [];
+                    : null;
                 blocks = options.EnableLayoutAnalysis
-                    ? LayoutBlockAssembler.AssembleBlocks(page.PageIndex, items, decoded, tables)
-                    : [];
+                    ? LayoutBlockAssembler.AssembleBlocks(page.PageIndex, items, decoded, tables ?? [])
+                    : null;
             }
         }
         else
         {
-            if (runTableNet && _tableModel is null)
+            if (runTableNet && bundle.TableModel is null)
             {
                 diagnostics.Add(new ParseDiagnostic
                 {
@@ -321,7 +286,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
                 });
             }
 
-            blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : [];
+            blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : null;
         }
 
         return new PageResult
@@ -343,7 +308,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         var items = page.NativeTextItems ?? [];
         var normText = page.NativeNormalizedText ?? string.Empty;
         var rawText = options.PreserveRawText ? (page.NativeRawText ?? normText) : normText;
-        var blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : [];
+        var blocks = options.EnableLayoutAnalysis ? BuildFallbackBlocks(page.PageIndex, items) : null;
 
         return new PageResult
         {
@@ -355,7 +320,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
             NormalizedText = normText,
             TextItems = items,
             Blocks = blocks,
-            Tables = []
+            Tables = options.EnableTableExtraction ? [] : null
         };
     }
 
@@ -385,45 +350,18 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         ];
     }
 
-    private ModelProvenance? BuildProvenance(bool usedOcr)
-    {
-        if (!usedOcr || _resolvedArtifacts is null)
-        {
-            return null;
-        }
-
-        var runtimeVersion = typeof(Microsoft.ML.OnnxRuntime.InferenceSession).Assembly.GetName().Version?.ToString();
-        return new ModelProvenance
-        {
-            ModelName = _resolvedArtifacts.Manifest.ModelName,
-            ModelRevision = _resolvedArtifacts.Manifest.ModelRevision,
-            ManifestVersion = _resolvedArtifacts.Manifest.ManifestSchemaVersion,
-            RuntimeName = "ONNX Runtime",
-            RuntimeVersion = runtimeVersion,
-            ArtifactSha256Digests = _verifiedDigests
-        };
-    }
-
     /// <inheritdoc />
     public void Dispose()
     {
-        lock (_initGate)
+        if (_disposed)
         {
-            if (_disposed)
-            {
-                return;
-            }
+            return;
+        }
 
-            _disposed = true;
-            _tableModel?.Dispose();
-            _recognizers?.Dispose();
-            _router?.Dispose();
-            _detector?.Dispose();
-            _tableModel = null;
-            _recognizers = null;
-            _router = null;
-            _detector = null;
-            _sessionFactory = null;
+        _disposed = true;
+        if (_ownsSessionManager)
+        {
+            _sessionManager.Dispose();
         }
     }
 }
