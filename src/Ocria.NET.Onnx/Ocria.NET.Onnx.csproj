@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <PackageId>Ocria.NET.Onnx</PackageId>
     <RootNamespace>Ocria.NET.Onnx</RootNamespace>
     <AssemblyName>Ocria.NET.Onnx</AssemblyName>
-    <Description>ONNX Runtime inference pipeline for OCRia-nano-1 in Ocria.NET.</Description>
+    <Description>Local CPU ONNX Runtime inference pipeline for OCRia-nano-1 (detection, script routing, multilingual CTC recognition, TableNet layout/tables, session management, and DI extensions). Does not bundle model weights.</Description>
   </PropertyGroup>
 
   <ItemGroup>

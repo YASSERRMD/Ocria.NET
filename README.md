@@ -2,33 +2,62 @@
 
 Standalone, general-purpose .NET SDK for local **OCRia-nano-1** document parsing.
 
-## Status
+## Overview
 
-**Pre-release (`0.1.0-draft`) — full local OCRia-nano-1 SDK runtime implemented.**
+**Ocria.NET (`0.1.0`)** runs the pinned `llamaindex/OCRia-nano-1` (`v1.0.0`) ONNX document parsing pipeline directly inside `.NET 8` (`net8.0`) and `.NET 10` (`net10.0`) applications — with no Python runtime, no cloud inference dependency, and no silent model downloads.
 
-The repository implements the complete standalone local OCRia-nano-1 pipeline across `.NET 8` (`net8.0`) and `.NET 10` (`net10.0`): pinned manifest verification and explicit model provisioning, bounded PDF/image ingestion (SkiaSharp, PDFtoImage/PDFium, PdfPig), ONNX Runtime detection, script routing, multilingual CTC recognition (Latin, CJK, RTL/Arabic with BiDi digit preservation, World), direction-aware reading order, TableNet layout and table extraction, JSON/Markdown/plain-text export, Dependency Injection extensions, CLI (`models pull`, `models verify`, `parse`), and Console + ASP.NET Core samples.
+### Packages
 
-## Scope and Boundaries
+| Package ID | Purpose | External Dependencies |
+| --- | --- | --- |
+| `Ocria.NET` | Core interfaces (`IOcriaParser`, `IOcriaDocumentIngestor`, `IOcriaDiagnosticsObserver`), immutable result contracts (`schemaVersion: 1.0.0`), pinned manifest, JSON serializer, Markdown/plain-text exporters | None |
+| `Ocria.NET.Documents` | Bounded PDF and image ingestion (`SkiaSharp`, `PDFtoImage`/PDFium, `PdfPig`), EXIF/rotation normalization, scanned-page policy, `AddOcriaDocuments()` | `SkiaSharp`, `SkiaSharp.NativeAssets.Linux.NoDependencies`, `PDFtoImage`, `PdfPig`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
+| `Ocria.NET.Onnx` | Local CPU ONNX Runtime pipeline (text detection, script routing, Latin/CJK/RTL/World CTC recognition, Arabic BiDi reordering, TableNet layout and table extraction, session lifecycle, bounded concurrency, cancellation, `AddOcriaParser()`) | `Microsoft.ML.OnnxRuntime`, `Microsoft.Extensions.DependencyInjection.Abstractions` |
 
-- **Included:** General-purpose OCRia-nano-1 document parsing to structured text, geometry, coordinate spaces, reading order, layout blocks, tables, diagnostics, and model provenance.
-- **Excluded:** No LLM integration, no invoice-specific business rules or semantic field extraction, no Python runtime dependency, no cloud inference dependency, and no dependency on `DocumentExtract.NET`.
-- **Targets:** `.NET 8` (`net8.0`) and `.NET 10` (`net10.0`), validated on Windows x64, Linux x64, and macOS arm64.
+Model weights are **never** bundled in NuGet packages or downloaded silently. Provision and verify local model artifacts explicitly via `OcriaModelDownloader` or `Ocria.NET.Cli`.
 
-## Repository Layout
+## Scope and Hard Boundaries
 
-```text
-Ocria.NET/
-  src/Ocria.NET/                    # Public contracts, options, result records, JSON/Markdown export
-  src/Ocria.NET.Onnx/               # OCRia-nano-1 ONNX runtime, pipeline, sessions, DI extensions
-  src/Ocria.NET.Documents/          # Bounded PDF and image ingestion adapters and DI extensions
-  src/Ocria.NET.Cli/                # CLI for model provisioning, verification, and local parsing
-  samples/Console/                  # DI-based console consumer sample
-  samples/AspNetCore/               # Minimal API consumer sample
-  tests/Ocria.NET.UnitTests/        # Offline unit tests and real-model parity tests
-  tests/Ocria.NET.IntegrationTests/ # End-to-end DI, concurrency, cancellation, and real pipeline tests
-  docs/                             # Architecture, quick start, upstream contracts, and benchmarks
-  schemas/                          # Versioned document result JSON schema
+- **Included:** General-purpose OCRia-nano-1 document parsing to structured text, geometry, coordinate spaces, direction-aware reading order, layout blocks, ruled/unruled tables, diagnostics, and model provenance.
+- **Excluded:** No LLM dependencies, no invoice-specific business rules or semantic extraction, no Python runtime requirements, and no cloud inference dependencies.
+- **Verified Targets:** `.NET 8` and `.NET 10` on `win-x64`, `linux-x64` (glibc), and `osx-arm64`. See [Platform Compatibility Matrix](docs/platform-compatibility.md) for verified and unadvertised platforms.
+
+## Quick Start
+
+1. Provision SHA-256 verified local model files:
+
+```bash
+dotnet run --project src/Ocria.NET.Cli/Ocria.NET.Cli.csproj -c Release -- \
+  models pull --dir ./ocria-models
 ```
+
+2. Register and invoke `IOcriaParser` via Dependency Injection:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Ocria.NET;
+using Ocria.NET.Documents;
+using Ocria.NET.Export;
+using Ocria.NET.Onnx;
+
+var services = new ServiceCollection();
+services
+    .AddOcriaDocuments()
+    .AddOcriaParser(new OcriaRuntimeOptions
+    {
+        ModelDirectory = "./ocria-models",
+        VerifyArtifactHashes = true
+    });
+
+await using var provider = services.BuildServiceProvider();
+var parser = provider.GetRequiredService<IOcriaParser>();
+
+await using var stream = File.OpenRead("document.pdf");
+var result = await parser.ParseAsync(stream, DocumentInputOptions.Default, cancellationToken);
+string markdown = DocumentExporter.ToMarkdown(result);
+```
+
+See [Quick Start and Error Handling](docs/quickstart.md) and runnable samples in [samples/Console](samples/Console) and [samples/AspNetCore](samples/AspNetCore).
 
 ## Build and Verification
 
@@ -45,17 +74,21 @@ dotnet list Ocria.NET.sln package --vulnerable --include-transitive
 
 ## Licensing Notice
 
-- **SDK Source Code:** Governed by the root [LICENSE](LICENSE) file (Apache License 2.0), subject to final owner release gate confirmation prior to public package publication.
-- **OCRia-nano-1 Model Weights:** Governed by separate upstream terms (`https://huggingface.co/llamaindex/OCRia-nano-1/blob/main/LICENSE`). Model weights are never committed to Git or bundled in NuGet packages. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) before enterprise deployment or public redistribution.
+- **SDK Source Code:** Apache License 2.0 ([LICENSE](LICENSE)).
+- **OCRia-nano-1 Model Weights:** Governed separately by the `OCRia-nano-1 MODEL LICENSE` (`https://huggingface.co/llamaindex/OCRia-nano-1/blob/e11dd1bc9fd346baaa8aa619f735341673ff6578/LICENSE`), which includes Attachment A commercial revenue/funding thresholds and Competing Service restrictions. Review [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) before enterprise deployment or redistribution.
 
 ## Documentation
 
 - [Quick Start and Error Handling](docs/quickstart.md)
 - [Architecture](docs/architecture.md)
+- [Public API Review (`v0.1.0`)](docs/public-api-review.md)
 - [Supported Scripts and Limitations](docs/supported-scripts.md)
 - [Platform Dependencies](docs/platform-dependencies.md)
-- [Licensing and Reproducibility](docs/licensing-and-reproducibility.md)
+- [Platform Compatibility Matrix](docs/platform-compatibility.md)
 - [Benchmarks](docs/benchmarks.md)
+- [Security and License Audit](docs/security-and-license-audit.md)
+- [Licensing and Reproducibility](docs/licensing-and-reproducibility.md)
+- [Document Result Schema (`v1.0.0`)](schemas/document-result.schema.json)
 - [Contributing](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)
 - [Third-Party Notices](THIRD-PARTY-NOTICES.md)

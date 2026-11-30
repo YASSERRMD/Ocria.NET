@@ -179,7 +179,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
 
             return new DocumentParseResult
             {
-                SchemaVersion = OcriaSchemaVersions.CurrentDraft,
+                SchemaVersion = OcriaSchemaVersions.Current,
                 DocumentId = DocumentIdGenerator.CreateDocumentId(ingested.ContentSha256),
                 ContentSha256 = ingested.ContentSha256,
                 Pages = pageResults,

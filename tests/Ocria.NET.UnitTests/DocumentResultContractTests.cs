@@ -121,7 +121,9 @@ public sealed class DocumentResultContractTests
             }
         };
 
-        Assert.Equal(OcriaSchemaVersions.CurrentDraft, result.SchemaVersion);
+        Assert.Equal("1.0.0", OcriaSchemaVersions.V1);
+        Assert.Equal(OcriaSchemaVersions.V1, OcriaSchemaVersions.Current);
+        Assert.Equal(OcriaSchemaVersions.Current, result.SchemaVersion);
         Assert.Equal(1, result.PageCount);
         Assert.Equal(1, result.Pages[0].PageNumber);
         Assert.Null(result.Pages[0].TextItems[0].Confidence);

@@ -37,6 +37,7 @@ Verified license summary (`OCRia-nano-1 MODEL LICENSE`, Licensor: LlamaIndex, In
 
 | Package | Version | License | Module | Purpose |
 | --- | --- | --- | --- | --- |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` | `8.0.2` | MIT | `Ocria.NET.Onnx`, `Ocria.NET.Documents` | Dependency injection registration extensions |
 | `Microsoft.ML.OnnxRuntime` | `1.32.0` | MIT | `Ocria.NET.Onnx` | Local CPU ONNX model inference |
 | `SkiaSharp` | `4.158.0` | MIT | `Ocria.NET.Documents` | Cross-platform PNG/JPEG/WebP/TIFF/BMP image decoding |
 | `SkiaSharp.NativeAssets.Linux.NoDependencies` | `4.158.0` | MIT | `Ocria.NET.Documents` | Self-contained Linux native SkiaSharp library |
@@ -45,11 +46,12 @@ Verified license summary (`OCRia-nano-1 MODEL LICENSE`, Licensor: LlamaIndex, In
 
 `Ocria.NET` (core contracts) remains dependency-free.
 
-### Test Packages (`tests/Ocria.NET.UnitTests/`)
+### Sample and Test Packages (`samples/`, `tests/`)
 
 | Package | Version | License | Purpose |
 | --- | --- | --- | --- |
+| `Microsoft.Extensions.DependencyInjection` | `8.0.1` | MIT | Console sample and integration test DI container |
 | `Microsoft.NET.Test.Sdk` | `18.12.0` | MIT | .NET test host and VSTest integration |
-| `xunit` | `2.9.3` | Apache-2.0 | Unit test framework |
+| `xunit` | `2.9.3` | Apache-2.0 | Unit, integration, and parity test framework |
 | `xunit.runner.visualstudio` | `3.1.5` | Apache-2.0 | VSTest adapter for xUnit |
 | `coverlet.collector` | `10.1.1` | MIT | Code coverage collector |

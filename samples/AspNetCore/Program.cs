@@ -28,7 +28,7 @@ app.MapGet("/health", () => Results.Ok(new
     status = "ok",
     sdk = OcriaSdkInfo.SdkName,
     modelFamily = OcriaSdkInfo.TargetModelFamily,
-    schemaVersion = OcriaSchemaVersions.CurrentDraft
+    schemaVersion = OcriaSchemaVersions.Current
 }));
 
 app.MapPost("/parse", async (

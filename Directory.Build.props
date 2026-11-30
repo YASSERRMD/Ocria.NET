@@ -22,17 +22,28 @@
     <Company>YASSERRMD</Company>
     <Product>Ocria.NET</Product>
     <Copyright>Copyright (c) YASSERRMD</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <PackageProjectUrl>https://github.com/YASSERRMD/Ocria.NET</PackageProjectUrl>
     <RepositoryUrl>https://github.com/YASSERRMD/Ocria.NET.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>ocr;ocria;onnx;pdf;document;dotnet</PackageTags>
+    <PackageTags>ocr;ocria;ocria-nano-1;onnx;pdf;document-parsing;tables;dotnet</PackageTags>
+    <PackageReleaseNotes>See https://github.com/YASSERRMD/Ocria.NET/blob/main/CHANGELOG.md and docs/releases/v0.1.0.md for release notes and upstream model licensing notices.</PackageReleaseNotes>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType Condition="'$(IsPackable)' != 'false'">portable</DebugType>
     <IncludeSymbols Condition="'$(IsPackable)' != 'false'">true</IncludeSymbols>
     <SymbolPackageFormat Condition="'$(IsPackable)' != 'false'">snupkg</SymbolPackageFormat>
+    <EnablePackageValidation Condition="'$(IsPackable)' != 'false'">true</EnablePackageValidation>
     <PackageReadmeFile Condition="'$(IsPackable)' != 'false' and Exists('$(MSBuildThisFileDirectory)README.md')">README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(IsPackable)' != 'false' and Exists('$(MSBuildThisFileDirectory)README.md')">
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' != 'false' and Exists('$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md')">
+    <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 </Project>

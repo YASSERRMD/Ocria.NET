@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <PackageId>Ocria.NET.Documents</PackageId>
     <RootNamespace>Ocria.NET.Documents</RootNamespace>
     <AssemblyName>Ocria.NET.Documents</AssemblyName>
-    <Description>PDF and image ingestion adapters for Ocria.NET.</Description>
+    <Description>Bounded PDF and image ingestion adapters for Ocria.NET using SkiaSharp, PDFtoImage (PDFium), and PdfPig.</Description>
   </PropertyGroup>
 
   <ItemGroup>

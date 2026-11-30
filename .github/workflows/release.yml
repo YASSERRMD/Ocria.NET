@@ -1,0 +1,171 @@
+name: Protected Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Exact SemVer tag version to release (for example, 0.1.0)'
+        required: true
+        type: string
+      publish_nuget:
+        description: 'Push approved packages to nuget.org (requires protected release environment approval and NUGET_API_KEY)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-pack:
+    name: Verify Exact Release Commit and Pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup .NET 8 and .NET 10 SDKs
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Validate release version matches Directory.Build.props
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expectedVersion = if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            '${{ inputs.version }}'
+          } else {
+            '${{ github.ref_name }}'.TrimStart('v')
+          }
+
+          [xml]$props = Get-Content 'Directory.Build.props'
+          $versionPrefix = ($props.Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1).Trim()
+          if ($versionPrefix -ne $expectedVersion) {
+            throw "Release version mismatch: tag/input '$expectedVersion' != Directory.Build.props VersionPrefix '$versionPrefix'."
+          }
+          Write-Host "Validated release version: $expectedVersion"
+
+      - name: Restore locked dependencies
+        run: dotnet restore Ocria.NET.sln --locked-mode
+
+      - name: Verify code formatting
+        run: dotnet format Ocria.NET.sln --verify-no-changes --no-restore
+
+      - name: Build Release
+        run: dotnet build Ocria.NET.sln -c Release --no-restore
+
+      - name: Run offline test suite
+        run: dotnet test Ocria.NET.sln -c Release --no-build --filter "Category!=RequiresModels" --verbosity normal
+
+      - name: Check package vulnerabilities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = dotnet list Ocria.NET.sln package --vulnerable --include-transitive | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0 -or $output -match 'has the following vulnerable packages') {
+            throw 'Release blocked: vulnerable package scan failed.'
+          }
+
+      - name: Pack only approved SDK packages
+        run: |
+          dotnet pack src/Ocria.NET/Ocria.NET.csproj -c Release --no-build -o artifacts/packages
+          dotnet pack src/Ocria.NET.Onnx/Ocria.NET.Onnx.csproj -c Release --no-build -o artifacts/packages
+          dotnet pack src/Ocria.NET.Documents/Ocria.NET.Documents.csproj -c Release --no-build -o artifacts/packages
+
+      - name: Compute SHA-256 package checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd artifacts/packages && sha256sum *.nupkg *.snupkg > SHA256SUMS.txt)
+          cat artifacts/packages/SHA256SUMS.txt
+
+      - name: Upload verified release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+            artifacts/packages/SHA256SUMS.txt
+          retention-days: 30
+
+  publish-release:
+    name: Publish Approved Packages and GitHub Release
+    needs: verify-and-pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository for release notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download verified release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-packages
+          path: artifacts/packages
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish approved packages to NuGet.org (without --skip-duplicate)
+        if: ${{ github.event_name == 'push' || inputs.publish_nuget == true }}
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${NUGET_API_KEY}" ]; then
+            echo "NUGET_API_KEY secret is not configured in the protected 'release' environment."
+            exit 1
+          fi
+
+          for pkg in Ocria.NET Ocria.NET.Documents Ocria.NET.Onnx; do
+            nupkg=$(ls artifacts/packages/${pkg}.*.nupkg)
+            echo "Publishing ${nupkg} to nuget.org..."
+            dotnet nuget push "${nupkg}" \
+              --api-key "${NUGET_API_KEY}" \
+              --source https://api.nuget.org/v3/index.json
+          done
+
+      - name: Create GitHub Release for tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          NOTES_FILE="docs/releases/${TAG}.md"
+          if [ -f "${NOTES_FILE}" ]; then
+            gh release create "${TAG}" artifacts/packages/*.nupkg artifacts/packages/*.snupkg artifacts/packages/SHA256SUMS.txt \
+              --title "Ocria.NET ${TAG}" \
+              --notes-file "${NOTES_FILE}"
+          else
+            gh release create "${TAG}" artifacts/packages/*.nupkg artifacts/packages/*.snupkg artifacts/packages/SHA256SUMS.txt \
+              --title "Ocria.NET ${TAG}" \
+              --generate-notes
+          fi

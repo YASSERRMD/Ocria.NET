@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <PackageId>Ocria.NET</PackageId>
     <RootNamespace>Ocria.NET</RootNamespace>
     <AssemblyName>Ocria.NET</AssemblyName>
-    <Description>Standalone OCRia-nano-1 .NET SDK contracts and public parser facade.</Description>
+    <Description>Standalone OCRia-nano-1 .NET SDK contracts, immutable document parse results, pinned model manifests, JSON serializer, and Markdown/text exporters.</Description>
   </PropertyGroup>
 </Project>

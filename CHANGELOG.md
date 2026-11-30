@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - Release Candidate
+
 ### Added
 
 - Phase 01 (Foundation):
@@ -67,3 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `PlatformCompatibilityTests` and `docs/platform-compatibility.md` documenting verified `win-x64`, `linux-x64`, and `osx-arm64` coverage alongside unadvertised RIDs.
   - Added `HostileInputSecurityTests` covering pixel bombs, non-seekable oversize streams, truncated/corrupt payloads, spoofed filename hints, path traversal, non-HTTPS manifests, and text redaction.
   - Published `docs/security-and-license-audit.md` recording 0 vulnerable packages across all 10 projects, full transitive license inventory, and security control dispositions.
+- Phase 09 (Packaging and First Release):
+  - Finalized and locked the `Ocria.NET` public API surface (`tests/Ocria.NET.UnitTests/PublicApiSurfaceTests.cs`, `docs/public-api-review.md`).
+  - Froze the SDK-owned document result JSON schema at `1.0.0` (`OcriaSchemaVersions.V1`, `OcriaSchemaVersions.Current`, `schemas/document-result.schema.json`).
+  - Finalized NuGet metadata, SourceLink commit provenance, portable `.snupkg` symbols, package validation, and bundled `README.md` + `THIRD-PARTY-NOTICES.md`.
+  - Added SHA-pinned package build verification workflow (`.github/workflows/pack.yml`) and protected tag-gated release workflow (`.github/workflows/release.yml`).
+  - Added local-feed consumer verification and package/native-asset inspection scripts (`scripts/verify-local-packages.sh`, `scripts/inspect-packages.sh`).
+  - Finalized `README.md`, `THIRD-PARTY-NOTICES.md`, `CHANGELOG.md`, and `docs/releases/v0.1.0.md`.
