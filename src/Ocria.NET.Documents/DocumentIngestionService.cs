@@ -66,7 +66,7 @@ public sealed record IngestedDocument
 /// <summary>
 /// Coordinates bounded stream reading, format validation, timeout/cancellation enforcement, and PDF/image ingestion.
 /// </summary>
-public sealed class DocumentIngestionService
+public sealed class DocumentIngestionService : IOcriaDocumentIngestor
 {
     private readonly OcriaResourceLimits _defaultLimits;
 
@@ -117,6 +117,42 @@ public sealed class DocumentIngestionService
                 OcriaErrorCode.InputLimitExceeded,
                 $"Document ingestion exceeded PerDocumentTimeout ({effectiveLimits.PerDocumentTimeout}).");
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<OcriaIngestedDocument> IngestDocumentAsync(
+        Stream input,
+        DocumentInputOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        var ingested = await IngestAsync(input, options, cancellationToken).ConfigureAwait(false);
+        var mappedPages = new List<OcriaIngestedPage>(ingested.Pages.Count);
+
+        foreach (var page in ingested.Pages)
+        {
+            var requiresOcr = page.Strategy == PageExtractionStrategy.RequireOcr;
+            mappedPages.Add(new OcriaIngestedPage
+            {
+                PageIndex = page.PageIndex,
+                Dimensions = page.Dimensions,
+                CoordinateSpace = page.CoordinateSpace,
+                RequiresOcr = requiresOcr,
+                Rgb24Bytes = page.RasterImage?.RgbBytes,
+                PixelWidth = page.RasterImage?.Width ?? 0,
+                PixelHeight = page.RasterImage?.Height ?? 0,
+                NativeTextItems = requiresOcr ? null : page.NativePdfPage?.TextItems,
+                NativeRawText = requiresOcr ? null : page.NativePdfPage?.RawText,
+                NativeNormalizedText = requiresOcr ? null : page.NativePdfPage?.NormalizedText
+            });
+        }
+
+        return new OcriaIngestedDocument
+        {
+            Format = ingested.Format,
+            ContentSha256 = ingested.ContentSha256,
+            SourcePageCount = ingested.SourcePageCount,
+            Pages = mappedPages
+        };
     }
 
     private static IngestedDocument IngestImage(
