@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Ocria.NET.Benchmarks</RootNamespace>
+    <AssemblyName>Ocria.NET.Benchmarks</AssemblyName>
+    <Description>Deterministic latency and memory benchmark runner for Ocria.NET.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ocria.NET\Ocria.NET.csproj" />
+    <ProjectReference Include="..\..\src\Ocria.NET.Documents\Ocria.NET.Documents.csproj" />
+    <ProjectReference Include="..\..\src\Ocria.NET.Onnx\Ocria.NET.Onnx.csproj" />
+  </ItemGroup>
+</Project>
