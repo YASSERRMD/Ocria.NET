@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Ocria.NET.Sample.AspNetCore</RootNamespace>
+    <AssemblyName>Ocria.NET.Sample.AspNetCore</AssemblyName>
+    <Description>ASP.NET Core Minimal API consumer sample for Ocria.NET.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ocria.NET\Ocria.NET.csproj" />
+    <ProjectReference Include="..\..\src\Ocria.NET.Documents\Ocria.NET.Documents.csproj" />
+    <ProjectReference Include="..\..\src\Ocria.NET.Onnx\Ocria.NET.Onnx.csproj" />
+  </ItemGroup>
+</Project>

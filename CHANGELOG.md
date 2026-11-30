@@ -51,3 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Implemented deterministic `DocumentIdGenerator`, `OcriaDocumentJsonSerializer`, `DocumentExporter` (plain text and GFM Markdown tables), and upstream field mapping (`docs/upstream/json-field-mapping.md`).
   - Added offline unit tests and real `tablenet.onnx` table extraction regression tests verifying exact 4x4 table + heading layout extraction and Markdown/JSON export.
   - Published aligned versioned `schemas/document-result.schema.json`.
+- Phase 07 (SDK Runtime and Integration):
+  - Assembled full local `OcriaDocumentParser` implementing `IOcriaParser` over decoupled `IOcriaDocumentIngestor` contracts.
+  - Implemented `OcriaSessionManager` (single-flight SHA-256 verification, reusable ONNX sessions, `WarmUpAsync`, deterministic disposal), `OcriaConcurrencyGate` (`MaxConcurrentDocuments`), and `OcriaCancellationScope` (caller cancellation vs. `PerDocumentTimeout`).
+  - Added non-sensitive structured stage telemetry and diagnostics via `IOcriaDiagnosticsObserver` and `OcriaDiagnosticsCollector`.
+  - Added Dependency Injection extensions `AddOcriaDocuments()` and `AddOcriaParser(...)`.
+  - Added CLI `parse` command supporting text, Markdown, and JSON outputs, PDF extraction modes, and page ranges.
+  - Added Console (`samples/Console`) and ASP.NET Core Minimal API (`samples/AspNetCore`) consumer samples.
+  - Added `tests/Ocria.NET.IntegrationTests` covering offline DI/concurrency/cancellation/timeout/fail-closed behavior and real end-to-end multilingual + table + PDFium OCR parsing.
+  - Published [docs/quickstart.md](docs/quickstart.md) and updated `README.md`.

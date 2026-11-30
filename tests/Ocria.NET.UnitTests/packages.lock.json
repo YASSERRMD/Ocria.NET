@@ -137,6 +137,7 @@
       "ocria.net.documents": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Ocria.NET": "[0.1.0, )",
           "PDFtoImage": "[5.4.0, )",
           "PdfPig": "[0.1.16, )",
@@ -147,9 +148,16 @@
       "ocria.net.onnx": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Microsoft.ML.OnnxRuntime": "[1.32.0, )",
           "Ocria.NET": "[0.1.0, )"
         }
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[8.0.2, )",
+        "resolved": "8.0.2",
+        "contentHash": "3iE7UF7MQkCv1cxzCahz+Y/guQbTqieyxyaWKhrRO91itI9cOKO76OHeQDahqG4MmW5umr3CcCvGmK92lWNlbg=="
       },
       "Microsoft.ML.OnnxRuntime": {
         "type": "CentralTransitive",
@@ -334,6 +342,7 @@
       "ocria.net.documents": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Ocria.NET": "[0.1.0, )",
           "PDFtoImage": "[5.4.0, )",
           "PdfPig": "[0.1.16, )",
@@ -344,9 +353,16 @@
       "ocria.net.onnx": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[8.0.2, )",
           "Microsoft.ML.OnnxRuntime": "[1.32.0, )",
           "Ocria.NET": "[0.1.0, )"
         }
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[8.0.2, )",
+        "resolved": "8.0.2",
+        "contentHash": "3iE7UF7MQkCv1cxzCahz+Y/guQbTqieyxyaWKhrRO91itI9cOKO76OHeQDahqG4MmW5umr3CcCvGmK92lWNlbg=="
       },
       "Microsoft.ML.OnnxRuntime": {
         "type": "CentralTransitive",

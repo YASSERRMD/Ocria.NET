@@ -4,29 +4,30 @@ Standalone, general-purpose .NET SDK for local **OCRia-nano-1** document parsing
 
 ## Status
 
-**Phase 01 (Foundation) — pre-release (`0.1.0-draft`).**
+**Pre-release (`0.1.0-draft`) — full local OCRia-nano-1 SDK runtime implemented.**
 
-This repository currently establishes the solution layout, multi-target build configuration (.NET 8 and .NET 10), centralized locked dependencies, public contracts (`IOcriaParser`, options, immutable result records, typed error codes), baseline unit tests, and CI verification.
-
-Model manifest verification, PDF/image ingestion, ONNX Runtime inference, reading order reconstruction, layout/table extraction, CLI execution, benchmarks, and NuGet publication are planned for subsequent phases and are not yet implemented.
+The repository implements the complete standalone local OCRia-nano-1 pipeline across `.NET 8` (`net8.0`) and `.NET 10` (`net10.0`): pinned manifest verification and explicit model provisioning, bounded PDF/image ingestion (SkiaSharp, PDFtoImage/PDFium, PdfPig), ONNX Runtime detection, script routing, multilingual CTC recognition (Latin, CJK, RTL/Arabic with BiDi digit preservation, World), direction-aware reading order, TableNet layout and table extraction, JSON/Markdown/plain-text export, Dependency Injection extensions, CLI (`models pull`, `models verify`, `parse`), and Console + ASP.NET Core samples.
 
 ## Scope and Boundaries
 
-- **Included:** General-purpose OCRia-nano-1 document parsing to structured text, geometry, coordinate spaces, reading order, layout blocks, tables (where supported by upstream artifacts), diagnostics, and model provenance.
+- **Included:** General-purpose OCRia-nano-1 document parsing to structured text, geometry, coordinate spaces, reading order, layout blocks, tables, diagnostics, and model provenance.
 - **Excluded:** No LLM integration, no invoice-specific business rules or semantic field extraction, no Python runtime dependency, no cloud inference dependency, and no dependency on `DocumentExtract.NET`.
-- **Targets:** `.NET 8` (`net8.0`) and `.NET 10` (`net10.0`). Platform validation covers Windows x64, Linux x64, and macOS arm64 as native dependencies are introduced and verified.
+- **Targets:** `.NET 8` (`net8.0`) and `.NET 10` (`net10.0`), validated on Windows x64, Linux x64, and macOS arm64.
 
 ## Repository Layout
 
 ```text
 Ocria.NET/
-  src/Ocria.NET/                 # Public facade, interfaces, options, result contracts
-  src/Ocria.NET.Onnx/            # Planned OCRia-nano-1 ONNX inference pipeline
-  src/Ocria.NET.Documents/       # Planned PDF and image ingestion adapters
-  src/Ocria.NET.Cli/             # Optional CLI tool
-  tests/Ocria.NET.UnitTests/     # Contract, boundary, and option validation tests
-  docs/                          # Architecture and benchmark documentation
-  schemas/                       # Versioned document result JSON schema (draft)
+  src/Ocria.NET/                    # Public contracts, options, result records, JSON/Markdown export
+  src/Ocria.NET.Onnx/               # OCRia-nano-1 ONNX runtime, pipeline, sessions, DI extensions
+  src/Ocria.NET.Documents/          # Bounded PDF and image ingestion adapters and DI extensions
+  src/Ocria.NET.Cli/                # CLI for model provisioning, verification, and local parsing
+  samples/Console/                  # DI-based console consumer sample
+  samples/AspNetCore/               # Minimal API consumer sample
+  tests/Ocria.NET.UnitTests/        # Offline unit tests and real-model parity tests
+  tests/Ocria.NET.IntegrationTests/ # End-to-end DI, concurrency, cancellation, and real pipeline tests
+  docs/                             # Architecture, quick start, upstream contracts, and benchmarks
+  schemas/                          # Versioned document result JSON schema
 ```
 
 ## Build and Verification
@@ -49,7 +50,11 @@ dotnet list Ocria.NET.sln package --vulnerable --include-transitive
 
 ## Documentation
 
+- [Quick Start and Error Handling](docs/quickstart.md)
 - [Architecture](docs/architecture.md)
+- [Supported Scripts and Limitations](docs/supported-scripts.md)
+- [Platform Dependencies](docs/platform-dependencies.md)
+- [Licensing and Reproducibility](docs/licensing-and-reproducibility.md)
 - [Benchmarks](docs/benchmarks.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)
