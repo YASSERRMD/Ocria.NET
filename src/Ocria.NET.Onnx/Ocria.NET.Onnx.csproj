@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ocria.NET\Ocria.NET.csproj" />
   </ItemGroup>
 </Project>
