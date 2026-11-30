@@ -105,7 +105,7 @@ jobs:
 
           DocumentInputOptions.Default.Validate();
           OcriaResourceLimits.Default.Validate();
-          Console.WriteLine($"{OcriaSdkInfo.SdkName}|{OcriaSdkInfo.TargetModelFamily}|{OcriaSchemaVersions.CurrentDraft}");
+          Console.WriteLine($"{OcriaSdkInfo.SdkName}|{OcriaSdkInfo.TargetModelFamily}|{OcriaSchemaVersions.Current}");
           '@
             Set-Content -Path (Join-Path $smokeDir 'Program.cs') -Value $program -Encoding utf8
 
@@ -114,7 +114,7 @@ jobs:
               dotnet restore --configfile nuget.config
               $output = dotnet run -c Release --no-restore
               Write-Host "Smoke consumer output: $output"
-              if ($output -ne 'Ocria.NET|OCRia-nano-1|0.1.0-draft') {
+              if ($output -ne 'Ocria.NET|OCRia-nano-1|1.0.0') {
                 throw "Unexpected smoke consumer output: $output"
               }
             }

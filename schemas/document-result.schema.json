@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/YASSERRMD/Ocria.NET/schemas/document-result.schema.json",
-  "title": "Ocria.NET DocumentParseResult (v0.1.0-draft)",
-  "description": "Versioned SDK-owned JSON schema for Ocria.NET DocumentParseResult (see docs/upstream/json-field-mapping.md). Subject to final freeze in Phase 09.",
+  "title": "Ocria.NET DocumentParseResult (v1.0.0)",
+  "description": "Frozen version 1.0.0 SDK-owned JSON schema for Ocria.NET DocumentParseResult (see docs/upstream/json-field-mapping.md).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,7 +26,7 @@
     },
     "schemaVersion": {
       "type": "string",
-      "minLength": 1
+      "const": "1.0.0"
     },
     "pageCount": {
       "type": "integer",

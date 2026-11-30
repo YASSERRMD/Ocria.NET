@@ -6,7 +6,17 @@ namespace Ocria.NET;
 public static class OcriaSchemaVersions
 {
     /// <summary>
-    /// Provisional schema version used prior to the Phase 09 schema freeze.
+    /// Frozen version 1.0.0 identifier for the SDK-owned document JSON result schema.
+    /// </summary>
+    public const string V1 = "1.0.0";
+
+    /// <summary>
+    /// Current default schema version emitted by <see cref="DocumentParseResult"/>.
+    /// </summary>
+    public const string Current = V1;
+
+    /// <summary>
+    /// Legacy provisional schema version identifier used prior to the v1.0.0 schema freeze.
     /// </summary>
     public const string CurrentDraft = "0.1.0-draft";
 }
@@ -87,7 +97,7 @@ public sealed record DocumentParseResult
     /// <summary>
     /// Gets the SDK-owned document result schema version.
     /// </summary>
-    public string SchemaVersion { get; init; } = OcriaSchemaVersions.CurrentDraft;
+    public string SchemaVersion { get; init; } = OcriaSchemaVersions.Current;
 
     /// <summary>
     /// Gets the total number of pages included in <see cref="Pages"/>.
