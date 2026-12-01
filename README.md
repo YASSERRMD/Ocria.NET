@@ -86,6 +86,8 @@ dotnet list Ocria.NET.sln package --vulnerable --include-transitive
 - [Platform Dependencies](docs/platform-dependencies.md)
 - [Platform Compatibility Matrix](docs/platform-compatibility.md)
 - [Benchmarks](docs/benchmarks.md)
+- [Testing Plan (T1–T9)](docs/testing-plan.md)
+- [Testing Phase Report](docs/testing-phase-report.md)
 - [Security and License Audit](docs/security-and-license-audit.md)
 - [Licensing and Reproducibility](docs/licensing-and-reproducibility.md)
 - [Document Result Schema (`v1.0.0`)](schemas/document-result.schema.json)

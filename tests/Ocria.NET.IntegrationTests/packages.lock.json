@@ -143,6 +143,14 @@
       "ocria.net": {
         "type": "Project"
       },
+      "ocria.net.cli": {
+        "type": "Project",
+        "dependencies": {
+          "Ocria.NET": "[0.1.0, )",
+          "Ocria.NET.Documents": "[0.1.0, )",
+          "Ocria.NET.Onnx": "[0.1.0, )"
+        }
+      },
       "ocria.net.documents": {
         "type": "Project",
         "dependencies": {
@@ -356,6 +364,14 @@
       },
       "ocria.net": {
         "type": "Project"
+      },
+      "ocria.net.cli": {
+        "type": "Project",
+        "dependencies": {
+          "Ocria.NET": "[0.1.0, )",
+          "Ocria.NET.Documents": "[0.1.0, )",
+          "Ocria.NET.Onnx": "[0.1.0, )"
+        }
       },
       "ocria.net.documents": {
         "type": "Project",

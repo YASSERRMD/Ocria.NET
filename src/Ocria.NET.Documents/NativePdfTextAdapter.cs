@@ -149,55 +149,97 @@ public static class NativePdfTextAdapter
         }
 
         var rotation = NormalizeRotation(page.Rotation.Value);
-        var words = page.GetWords().ToList();
-
-        // Sort words top-to-bottom (using 4pt vertical band), then left-to-right.
-        words.Sort((a, b) =>
-        {
-            var ay = height - a.BoundingBox.Top;
-            var by = height - b.BoundingBox.Top;
-            var rowA = Math.Round(ay / 4.0, MidpointRounding.ToEven);
-            var rowB = Math.Round(by / 4.0, MidpointRounding.ToEven);
-            var rowCmp = rowA.CompareTo(rowB);
-            return rowCmp != 0 ? rowCmp : a.BoundingBox.Left.CompareTo(b.BoundingBox.Left);
-        });
-
-        var items = new List<TextItem>(words.Count);
-        var rawBuilder = new StringBuilder();
-        double? lastRowBand = null;
-
-        for (var i = 0; i < words.Count; i++)
-        {
-            var word = words[i];
-            var box = word.BoundingBox;
-            var x = Math.Clamp(box.Left, 0d, width);
-            var topY = Math.Clamp(height - box.Top, 0d, height);
-            var boxWidth = Math.Clamp(box.Width, 0d, width - x);
-            var boxHeight = Math.Clamp(box.Height, 0d, height - topY);
-
-            var rawWord = word.Text;
-            var normalizedWord = NormalizeWhitespace(rawWord);
-
-            items.Add(new TextItem
+        var wordBoxes = page.GetWords()
+            .Select(word =>
             {
-                Id = string.Create(CultureInfo.InvariantCulture, $"p{pageIndex}-t{i}"),
-                PageIndex = pageIndex,
-                RawText = rawWord,
-                NormalizedText = normalizedWord,
-                Bounds = new BoundingBox(x, topY, boxWidth, boxHeight),
-                ReadingOrderIndex = i,
-                Confidence = null,
-                Script = null
-            });
+                var box = word.BoundingBox;
+                var x = Math.Clamp(box.Left, 0d, width);
+                var topY = Math.Clamp(height - box.Top, 0d, height);
+                var boxWidth = Math.Clamp(box.Width, 0d, width - x);
+                var boxHeight = Math.Clamp(box.Height, 0d, height - topY);
+                return (Word: word, Bounds: new BoundingBox(x, topY, boxWidth, boxHeight));
+            })
+            .OrderBy(static w => w.Bounds.Y + (w.Bounds.Height * 0.5))
+            .ThenBy(static w => w.Bounds.X)
+            .ToList();
 
-            var rowBand = Math.Round(topY / 4.0, MidpointRounding.ToEven);
-            if (rawBuilder.Length > 0)
+        // Cluster vertically overlapping words into visual lines (handles ascender/descender height variation).
+        var lines = new List<List<(Word Word, BoundingBox Bounds)>>();
+        foreach (var entry in wordBoxes)
+        {
+            List<(Word Word, BoundingBox Bounds)>? targetLine = null;
+            foreach (var line in lines)
             {
-                rawBuilder.Append(lastRowBand.HasValue && Math.Abs(rowBand - lastRowBand.Value) > 0.5 ? '\n' : ' ');
+                if (BelongsToVisualLine(line, entry.Bounds))
+                {
+                    targetLine = line;
+                    break;
+                }
             }
 
-            rawBuilder.Append(rawWord);
-            lastRowBand = rowBand;
+            if (targetLine is null)
+            {
+                lines.Add([entry]);
+            }
+            else
+            {
+                targetLine.Add(entry);
+            }
+        }
+
+        lines.Sort(static (a, b) =>
+        {
+            var ay = a.Average(static x => x.Bounds.Y + (x.Bounds.Height * 0.5));
+            var by = b.Average(static x => x.Bounds.Y + (x.Bounds.Height * 0.5));
+            return ay.CompareTo(by);
+        });
+
+        var items = new List<TextItem>(wordBoxes.Count);
+        var rawBuilder = new StringBuilder();
+        var normBuilder = new StringBuilder();
+        var itemIndex = 0;
+
+        for (var lineIdx = 0; lineIdx < lines.Count; lineIdx++)
+        {
+            var line = lines[lineIdx];
+            line.Sort(static (a, b) => a.Bounds.X.CompareTo(b.Bounds.X));
+            var lineId = string.Create(CultureInfo.InvariantCulture, $"p{pageIndex}-l{lineIdx}");
+
+            if (lineIdx > 0)
+            {
+                rawBuilder.Append('\n');
+                normBuilder.Append('\n');
+            }
+
+            for (var i = 0; i < line.Count; i++)
+            {
+                var (word, bounds) = line[i];
+                var rawWord = word.Text;
+                var normalizedWord = NormalizeWhitespace(rawWord.Normalize(NormalizationForm.FormKC));
+
+                if (i > 0)
+                {
+                    rawBuilder.Append(' ');
+                    normBuilder.Append(' ');
+                }
+
+                rawBuilder.Append(rawWord);
+                normBuilder.Append(normalizedWord);
+
+                items.Add(new TextItem
+                {
+                    Id = string.Create(CultureInfo.InvariantCulture, $"p{pageIndex}-t{itemIndex}"),
+                    PageIndex = pageIndex,
+                    RawText = rawWord,
+                    NormalizedText = normalizedWord,
+                    Bounds = bounds,
+                    ReadingOrderIndex = itemIndex,
+                    Confidence = null,
+                    Script = null,
+                    LineId = lineId
+                });
+                itemIndex++;
+            }
         }
 
         var pageArea = width * height;
@@ -224,10 +266,27 @@ public static class NativePdfTextAdapter
             RotationDegrees = rotation,
             TextItems = items,
             RawText = rawText,
-            NormalizedText = NormalizeMultilineText(rawText),
+            NormalizedText = NormalizeMultilineText(normBuilder.ToString()),
             EmbeddedImageCount = imageCount,
             MaxImageCoverageRatio = maxCoverage
         };
+    }
+
+    private static bool BelongsToVisualLine(List<(Word Word, BoundingBox Bounds)> line, BoundingBox candidate)
+    {
+        var lineTop = line.Min(static x => x.Bounds.Y);
+        var lineBottom = line.Max(static x => x.Bounds.Bottom);
+        var overlap = Math.Min(lineBottom, candidate.Bottom) - Math.Max(lineTop, candidate.Y);
+        var minHeight = Math.Max(1.0, Math.Min(lineBottom - lineTop, candidate.Height));
+        if (overlap >= 0.35 * minHeight)
+        {
+            return true;
+        }
+
+        var lineCenterY = (lineTop + lineBottom) * 0.5;
+        var candCenterY = candidate.Y + (candidate.Height * 0.5);
+        var maxHeight = Math.Max(4.0, Math.Max(lineBottom - lineTop, candidate.Height));
+        return Math.Abs(lineCenterY - candCenterY) <= 0.5 * maxHeight;
     }
 
     private static int NormalizeRotation(int degrees)

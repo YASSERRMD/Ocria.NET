@@ -60,6 +60,58 @@
         "OCRIA-DIG-001",
         "Ocria.NET Digital PDF Page 2"
       ]
+    },
+    {
+      "fileName": "english_sample.jpg",
+      "format": "Jpeg",
+      "sha256": "2d9e9e5627d8af0c93a8fd76efe6f678e98fac29f8f38a64eb23eaaaa28d45cb",
+      "expectedSubstrings": [
+        "Ocria.NET Synthetic Reference Document",
+        "0123456789"
+      ]
+    },
+    {
+      "fileName": "english_sample.webp",
+      "format": "WebP",
+      "sha256": "37eced19a20c37b19014c99ca3a26982c69dba01b1b4093ddb42ade9a4c43c65",
+      "expectedSubstrings": [
+        "Ocria.NET Synthetic Reference Document",
+        "0123456789"
+      ]
+    },
+    {
+      "fileName": "english_sample.bmp",
+      "format": "Bmp",
+      "sha256": "f17c72cbcd00a437c628fa122aa96b41441f3fd9adef788d2e0c4fc22ba291b0",
+      "expectedSubstrings": [
+        "Ocria.NET BMP Format Test",
+        "Reference Code 2026-BMP"
+      ]
+    },
+    {
+      "fileName": "english_rotated_180.png",
+      "format": "Png",
+      "sha256": "b1e8ffc36d0a487a9aad47e206f6782dc02c4fb3da756fb6309213df85bfaef3",
+      "expectedSubstrings": [
+        "Ocria.NET Synthetic Reference Document",
+        "The quick brown fox jumps over the lazy dog 0123456789."
+      ]
+    },
+    {
+      "fileName": "blank_page.png",
+      "format": "Png",
+      "sha256": "15ac093a4e6f65ffb2509d2fbecd92ea9c2238a98eb74bbc4c0a267cd8a9b60d",
+      "expectedSubstrings": []
+    },
+    {
+      "fileName": "cyrillic_sample.png",
+      "format": "Png",
+      "sha256": "8ea3e23748730bebfbe723286c352d16ebe83d08abaa5bb7947a62d00c3046e4",
+      "expectedSubstrings": [
+        "2026",
+        "12345",
+        "9876"
+      ]
     }
   ]
 }

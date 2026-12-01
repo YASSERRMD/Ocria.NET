@@ -14,7 +14,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\samples\AspNetCore\Ocria.NET.Sample.AspNetCore.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Ocria.NET\Ocria.NET.csproj" />
+    <ProjectReference Include="..\..\src\Ocria.NET.Cli\Ocria.NET.Cli.csproj" />
     <ProjectReference Include="..\..\src\Ocria.NET.Documents\Ocria.NET.Documents.csproj" />
     <ProjectReference Include="..\..\src\Ocria.NET.Onnx\Ocria.NET.Onnx.csproj" />
   </ItemGroup>
