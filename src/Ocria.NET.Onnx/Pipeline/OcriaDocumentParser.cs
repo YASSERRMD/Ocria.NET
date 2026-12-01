@@ -254,6 +254,52 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         var routeStart = Stopwatch.GetTimestamp();
         var routing = bundle.Router.Route(crops, cancellationToken);
         collector.RecordStage("script_routing", routeStart, page.PageIndex, crops.Length);
+
+        var effectiveCoordinateSpace = page.CoordinateSpace;
+        if (routing.FlipPage180)
+        {
+            cancellationScope.ThrowIfCancelledOrTimedOut("orientation_flip_180");
+            var flipStart = Stopwatch.GetTimestamp();
+            pixels = OcriaImageOps.Rot90CounterClockwise(pixels, 2);
+            quads = bundle.Detector.Detect(pixels, cancellationToken: cancellationToken);
+            var flippedSpace = new CoordinateSpace(
+                effectiveCoordinateSpace.Unit,
+                effectiveCoordinateSpace.Origin,
+                (effectiveCoordinateSpace.RotationDegrees + 180) % 360);
+
+            if (quads.Count == 0)
+            {
+                return new PageResult
+                {
+                    PageIndex = page.PageIndex,
+                    Dimensions = page.Dimensions,
+                    CoordinateSpace = flippedSpace,
+                    ContentSource = PageContentSource.Ocr,
+                    RawText = string.Empty,
+                    NormalizedText = string.Empty,
+                    TextItems = [],
+                    Blocks = options.EnableLayoutAnalysis ? [] : null,
+                    Tables = options.EnableTableExtraction ? [] : null
+                };
+            }
+
+            crops = new OcriaPixelBuffer[quads.Count];
+            for (var i = 0; i < quads.Count; i++)
+            {
+                crops[i] = LineCropExtractor.CropLine(pixels, quads[i]);
+            }
+
+            routing = bundle.Router.Route(crops, cancellationToken);
+            effectiveCoordinateSpace = flippedSpace;
+
+            collector.Add(
+                OcriaErrorCode.Unknown,
+                DiagnosticSeverity.Information,
+                $"Detected upside-down (180-degree) orientation on page {page.PageIndex}; rotated page 180 degrees before recognition.",
+                page.PageIndex);
+            collector.RecordStage("orientation_flip_180", flipStart, page.PageIndex, quads.Count);
+        }
+
         var lineGroups = routing.LineGroups;
 
         var groupedIndices = new Dictionary<OcriaScriptGroup, List<int>>();
@@ -366,7 +412,7 @@ public sealed class OcriaDocumentParser : IOcriaParser, IDisposable
         {
             PageIndex = page.PageIndex,
             Dimensions = page.Dimensions,
-            CoordinateSpace = page.CoordinateSpace,
+            CoordinateSpace = effectiveCoordinateSpace,
             ContentSource = PageContentSource.Ocr,
             RawText = effectiveRawText,
             NormalizedText = normText,
