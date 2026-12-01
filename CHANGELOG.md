@@ -76,3 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added SHA-pinned package build verification workflow (`.github/workflows/pack.yml`) and protected tag-gated release workflow (`.github/workflows/release.yml`).
   - Added local-feed consumer verification and package/native-asset inspection scripts (`scripts/verify-local-packages.sh`, `scripts/inspect-packages.sh`).
   - Finalized `README.md`, `THIRD-PARTY-NOTICES.md`, `CHANGELOG.md`, and `docs/releases/v0.1.0.md`.
+- Phase 10 (Comprehensive Testing Phase T1–T9):
+  - Published structured testing phase plan (`docs/testing-plan.md`) and executed report (`docs/testing-phase-report.md`).
+  - Fixed native PDF visual line grouping and Unicode compatibility ligature normalization in `NativePdfTextAdapter`.
+  - Wired automatic 180-degree upside-down page recovery via `router.onnx` `FlipPage180` in `OcriaDocumentParser` (verified `0.0000` CER/WER on `english_rotated_180.png`).
+  - Added Apache-2.0 synthetic fixtures for JPEG, WebP, BMP, blank page, 180-degree rotated page, and Cyrillic text (`tests/Fixtures/`).
+  - Expanded automated coverage to 118 tests per TFM (`net8.0` and `net10.0`) covering multi-format ingestion, page ranges, orientation recovery, Cyrillic OCR, JSON schema v1.0.0 conformance, real CLI subprocess execution, live ASP.NET Core HTTP endpoints, parallel determinism, 20-document soak stability, and artifact tamper/fault injection.
